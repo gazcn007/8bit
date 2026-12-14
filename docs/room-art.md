@@ -51,9 +51,13 @@ Both panes use one material in [surfaces.ts](../src/room/surfaces.ts). The [wind
 
 </details>
 
+## Travel gallery
+
+The wide frame uses 12 photographs from the [travel albums](../public/documents/lifestyle/photography). Edit the relative paths in [travelGallery.ts](../src/room/travelGallery.ts) to change the selection. The frame centers each photo, crops it to fit and preloads one photo ahead.
+
 ## Poster illustrations
 
-[public/room/triptych.webp](../public/room/triptych.webp) holds three illustrations created with the built-in image generation tool. The first frames the timeline and the second appears on the Gadgets print. The canvas textures in [textures.ts](../src/room/textures.ts) add the labels and captions independently of the artwork.
+[public/room/triptych.webp](../public/room/triptych.webp) holds three illustrations created with the built-in image generation tool. The first appears on the About me page and the second appears on the Gadgets print. The canvas texture in [textures.ts](../src/room/textures.ts) adds the Gadgets label and caption.
 
 <details>
 <summary>Generation prompt</summary>

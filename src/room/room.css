@@ -72,6 +72,7 @@
 .room-footer span,
 .room-footer > button,
 .room-exit,
+.room-look,
 .room-prompt {
   display: flex;
   align-items: center;
@@ -89,6 +90,7 @@
 }
 .room-actions button,
 .room-exit,
+.room-look,
 .room-prompt {
   background: #0c0a1e9c;
   border: 1px solid var(--line);
@@ -108,12 +110,14 @@
 }
 .room-actions button:hover,
 .room-actions button[aria-pressed='true'],
+.room-look:hover,
 .room-exit:hover {
   background: #232039cc;
   border-color: var(--aqua);
   color: var(--aqua);
 }
 .room-aim,
+.room-look,
 .room-prompt {
   pointer-events: none;
   position: absolute;
@@ -122,19 +126,35 @@
   transform: translate(-50%, -50%);
 }
 .room-aim {
+  display: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: white;
   box-shadow: 0 1px 5px #0c0229;
 }
-.room-aim.looking {
+.room-aim.looking,
+.room canvas:focus-visible ~ .room-aim {
   display: block;
 }
 .room-aim.active {
   background: var(--aqua);
   outline: 1px solid white;
   outline-offset: 5px;
+}
+.room-look {
+  top: min(76%, calc(100% - var(--margin) - 146px - env(safe-area-inset-bottom)));
+  height: 46px;
+  padding: 0 19px 0 16px;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 700;
+  background: #0e0b20e6;
+  border-color: var(--aqua);
+  box-shadow: 0 4px 18px #05031552;
+}
+.room-look svg {
+  color: var(--aqua);
 }
 .room-prompt {
   top: max(62%, calc(100% - var(--margin) - 83px - env(safe-area-inset-bottom)));
@@ -226,15 +246,6 @@
   border: 1px solid #fff7;
   border-bottom-width: 2px;
   border-radius: 5px;
-}
-.room-instructions .room-look {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: none;
-  color: inherit;
-  padding: 0;
-  box-shadow: none;
 }
 .room-footer > button {
   height: 42px;
@@ -435,7 +446,6 @@
   }
 }
 @media (pointer: coarse) {
-  .room-aim,
   .room-footer .room-location,
   .room-footer > button span {
     display: none;
@@ -609,6 +619,7 @@
     .room-instructions,
     .room-stick,
     .room-exit,
+    .room-look,
     .room-prompt,
     .room-back
   ) {
@@ -618,6 +629,7 @@
   box-shadow: 0 2px 12px #692f0617;
 }
 [data-theme='light'] .room-track,
+[data-theme='light'] .room-look,
 [data-theme='light'] .room-prompt {
   color: var(--aqua);
   border-color: currentColor;
@@ -627,7 +639,7 @@
   border-radius: 12px;
 }
 [data-theme='light']
-  :is(.room-actions button, .room-footer > button, .room-prompt, .room-exit, .room-back):hover {
+  :is(.room-actions button, .room-footer > button, .room-look, .room-prompt, .room-exit, .room-back):hover {
   color: #8d3007;
   background: #ffe0b7;
   border-color: currentColor;

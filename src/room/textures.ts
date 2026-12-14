@@ -1,4 +1,3 @@
-import { timeline } from '../data/timeline';
 import * as T from 'three';
 import nightView from '../assets/room/night-city-night.webp';
 import morningView from '../assets/room/night-city-morning.webp';
@@ -36,71 +35,6 @@ export async function loadArt() {
 }
 
 export type Art = Awaited<ReturnType<typeof loadArt>>;
-
-// The two panels occupy the space of the original three prints. The timeline
-// uses the same artwork, dates and roles as the responsive reading view.
-export function timelinePoster(art: Art) {
-  return new ThemedTexture(1624, 1200, (c, day) => {
-    const text = day ? '#321c13' : '#fff1dc',
-      navy = '#111027',
-      salmon = day ? '#a73e0b' : '#ff795e',
-      mint = day ? '#11675d' : '#51e3cc';
-    const w = art.prints.width / 3;
-    c.fillStyle = day ? '#fffbf3' : navy;
-    c.fillRect(0, 0, 1624, 1200);
-    c.fillStyle = day ? '#ff9857' : '#ff674f';
-    c.fillRect(0, 0, 552, 1200);
-    c.drawImage(art.prints, 0, 0, w - 2, art.prints.height, 0, 0, 552, 973);
-    c.fillStyle = navy;
-    c.fillRect(0, 972, 552, 9);
-    c.font = '900 140px "Barlow Condensed"';
-    c.fillText('ABOUT ME', 29, 1112, 494);
-    c.font = 'bold 20px monospace';
-    c.fillText('01   /   SOFTWARE ENGINEER', 34, 1166);
-    for (let i = 0; i < 28; i++) c.fillRect(404 + i * 4, 1147, i % 3 ? 2 : 4, 22);
-
-    const label = (text: string, x: number, y: number, color: string) => {
-      c.fillStyle = color;
-      c.font = 'bold 26px monospace';
-      c.fillText(text.toUpperCase(), x, y);
-    };
-    const marker = (x: number, y: number, school?: boolean) => {
-      c.fillStyle = school ? mint : salmon;
-      c.beginPath();
-      if (school) {
-        c.moveTo(x, y - 17);
-        c.lineTo(x + 17, y);
-        c.lineTo(x, y + 17);
-        c.lineTo(x - 17, y);
-      } else c.arc(x, y, 15, 0, Math.PI * 2);
-      c.fill();
-    };
-    c.font = '900 92px "Barlow Condensed"';
-    c.fillStyle = text;
-    c.fillText('CARL LIU', 602, 110);
-    marker(1167, 80);
-    label('Work', 1196, 89, text);
-    marker(1360, 80, true);
-    label('Education', 1389, 89, text);
-    c.fillStyle = salmon;
-    c.fillRect(602, 143, 968, 6);
-    const step = 850 / Math.max(1, timeline.length - 1);
-    c.fillRect(625, 230, 4, step * (timeline.length - 1));
-    timeline.forEach((entry, i) => {
-      const y = 232 + step * i;
-      marker(627, y, entry.education);
-      c.font = '900 80px "Barlow Condensed"';
-      c.fillStyle = text;
-      c.fillText(entry.company.toUpperCase(), 685, y + 26);
-      c.font = '500 36px "Space Grotesk"';
-      c.fillStyle = day ? '#735042' : '#d8cfe5';
-      c.fillText(entry.role, 686, y + 78);
-      c.textAlign = 'right';
-      label(entry.date, 1570, y + 19, entry.education ? mint : salmon);
-      c.textAlign = 'left';
-    });
-  });
-}
 
 export function gadgetPoster(art: Art) {
   return new ThemedTexture(600, 960, (c, day) => {

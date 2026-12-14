@@ -2,7 +2,7 @@
 
 A walkable Three.js apartment overlooking Night City and a personal 8-bit game built with React, TypeScript and Vite.
 
-![The arcade cabinet, timeline and Gadgets print beside a rainy window](docs/room.webp)
+![The arcade cabinet, travel gallery and Gadgets print beside a rainy window](docs/room.webp)
 
 ## Local development
 
@@ -24,15 +24,17 @@ The room runs locally without an API key or external 3D models. The terminal and
 | Drink whiskey | Click the bottle or glass, or press E facing the island | Tap the glass or Drink whiskey |
 | Take a shower | Click the shower or tub, or press E facing the bath | Tap the shower or Take a shower |
 | Jump to a room | Press M or open Menu and select a room | Tap Menu and select a room |
-| Zoom in on the timeline, Gadgets, computer or arcade | Click or aim and press E | Tap |
+| Zoom in on the travel photos, Gadgets, computer or arcade | Click or aim and press E | Tap |
 | Play or pause the piano | Click the piano or press E nearby | Tap the piano |
 | Zoom out to the previous position | Esc or Zoom out | Zoom out |
 | Return to the starting view | R or Reset view | Reset icon |
 | Exit the arcade | Esc or Exit arcade | Home button |
 
-The illustrated timeline combines work and education. The adjacent Gadgets print opens the collection. Turn left from the starting view and interact with either monitor, the keyboard or the open-frame PC to open Terminal. The menu also links to those pages and the game. If WebGL 2 is unavailable, the site offers the same destinations over a still skyline. The first visit starts at night with audio muted. Reduced motion skips the sleep transition.
+The wide frame above the record player shows a new travel photo every 10 seconds, even when zoomed in. Reduced motion skips the crossfade. Choose **Menu → About me** for the work and education timeline. The adjacent Gadgets print opens the collection.
 
-Mouse look hides the header, footer and music controls. Press **Esc** to bring them back or **M** to open the menu. On touchscreens the controls return when you lift your finger.
+Turn left from the starting view and interact with either monitor, the keyboard or the open-frame PC to open Terminal. The menu also links to those pages and the game. If WebGL 2 is unavailable, the site offers the same destinations over a still skyline. The first visit starts at night with audio muted. Reduced motion skips the sleep transition.
+
+Mouse look hides the header, footer and music controls. Press **M** to open the menu. If you were using mouse look, clicking to close a menu or zoom out resumes it. **Esc** leaves the cursor free. Click the mouse icon labeled **Click to look around** to resume. On touchscreens the controls return when you lift your finger.
 
 ![The workstation with a compact keyboard and open-frame ITX build](docs/desktop.webp)
 
@@ -55,7 +57,7 @@ The cabinet launches the original game at `/game`. Use the left and right arrows
 ## Working on the room
 
 - [Home.tsx](src/pages/Home.tsx) connects the navigation, controls and arcade to React.
-- [timeline.ts](src/data/timeline.ts) supplies the dates and content for both the wall print and its [close-up](docs/timeline.webp).
+- [travelGallery.ts](src/room/travelGallery.ts) sets the photo order and timing. [timeline.ts](src/data/timeline.ts) supplies the [About me page](docs/timeline.webp).
 - [controller.ts](src/room/controller.ts) handles camera movement, collisions and hit testing. [Mouse look](src/room/mouseLook.ts) uses browser pointer lock. When capture is unavailable, the arrow keys still work.
 - [desktop.ts](src/room/desktop.ts) models the [60-key keyboard](docs/keyboard.webp), coiled cable, mouse and [ITX build with an RTX 5080](docs/itx.webp).
 - [apartment.ts](src/room/apartment.ts) lays out the rooms, doorways, collision boundaries and camera shortcuts. The [kitchen](src/room/kitchen.ts) and [bedroom and bathroom](src/room/suites.ts) have separate furnishing models.

@@ -23,7 +23,8 @@ import {
 } from './model';
 import { lighting } from './lighting';
 import { floor, windowPanes } from './surfaces';
-import { grain, gadgetPoster, timelinePoster, type Art } from './textures';
+import { grain, gadgetPoster, type Art } from './textures';
+import { travelGallery } from './travelGallery';
 
 export const gallery = { x: 0.88, z: -2.8, yaw: -0.49 };
 export const destinations = ['about', 'gadgets', 'terminal', 'game'] as const;
@@ -32,14 +33,14 @@ export type Destination = (typeof destinations)[number];
 export type Interaction = Target | ReturnType<typeof keyboard>;
 
 export interface Target {
-  id: Destination;
+  id: Destination | 'gallery';
   face: T.Object3D;
   center: T.Vector3;
   approach: T.Vector3;
   highlight?: (active: boolean) => void;
 }
 
-function target(id: Destination, face: T.Object3D, distance: number): Target {
+function target(id: Target['id'], face: T.Object3D, distance: number): Target {
   return {
     id,
     face,
@@ -135,19 +136,18 @@ function windowFrame(scene: T.Scene, halo: T.Texture) {
 }
 
 function prints(wall: T.Group, art: Art, halo: T.Texture) {
-  const posters = [
-    ['about', 1.2525, 2.097, timelinePoster(art)],
-    ['gadgets', 2.94, 0.972, gadgetPoster(art)],
-  ] as const;
-  const targets = posters.map(([id, x, width, texture]) => {
+  function frame(x: number, width: number) {
     box(wall, 0x15101e, x, 1.931, 0.053, width + 0.056, 1.605, 0.092, 0.017);
     box(wall, steel, x, 1.933, 0.096, width + 0.031, 1.589, 0.024);
-    const print = ink(texture, 0xf4e4ff);
-    const face = plane(wall, print, x, 1.935, 0.11, width, 1.55);
-    const link = target(id, face, 1.5);
-    link.highlight = (active) => print.color.setHex(active ? 0xffffff : 0xf4e4ff);
-    return link;
-  });
+  }
+  const photos = travelGallery();
+  frame(1.2525, 2.097);
+  box(wall, 0xe5dfce, 1.2525, 1.935, 0.11, 2.097, 1.55, 0.006);
+  const photo = plane(wall, photos.material, 1.2525, 1.935, 0.116, photos.width, photos.height);
+  frame(2.94, 0.972);
+  const print = ink(gadgetPoster(art), 0xf4e4ff);
+  const gadgets = target('gadgets', plane(wall, print, 2.94, 1.935, 0.11, 0.972, 1.55), 1.5);
+  gadgets.highlight = (active) => print.color.setHex(active ? 0xffffff : 0xf4e4ff);
   box(wall, black, 1.828, 2.986, 0.086, 3.57, 0.165, 0.135);
   box(wall, lit(0xff499d), 1.823, 2.962, 0.161, 3.12, 0.052, 0.02);
   box(wall, lit(0xffd6f3), 1.823, 2.969, 0.174, 3.079, 0.018, 0.014);
@@ -156,7 +156,7 @@ function prints(wall: T.Group, art: Art, halo: T.Texture) {
   light(wall, pink, 4.25, 3.2, 1.65, 2.966, 0.41);
   light(wall, 0x9736fc, 2.8, 3.56, 3.48, 1.44, 0.78);
   soundSystem(wall, halo);
-  return targets;
+  return { photos, targets: [target('gallery', photo, 1.5), gadgets] };
 }
 
 function entrance(scene: T.Scene, halo: T.Texture) {
@@ -220,7 +220,7 @@ export function buildScene(art: Art, floatTargets: boolean) {
   const glass = windowPanes(scene, art);
   windowFrame(scene, halo);
   const { side, computer } = walls(scene, surface, halo);
-  const targets = prints(side, art, halo);
+  const { photos, targets } = prints(side, art, halo);
   const terminal = target('terminal', computer.monitors, 1.45);
   terminal.highlight = computer.highlight;
   targets.push(terminal, { ...terminal, face: computer.keys }, { ...terminal, face: computer.tower });
@@ -259,7 +259,13 @@ export function buildScene(art: Art, floatTargets: boolean) {
       apartmentTrim(day);
       lights.setDaylight(day);
       glass.setDaylight(day);
+      photos.setDaylight(day);
       tiles.setDaylight(day);
+    },
+    updateGallery(now: number, reduced: boolean) {
+      if (!photos.update(now, reduced)) return false;
+      tiles.invalidate();
+      return true;
     },
     animate(t: number, updatePreview: boolean) {
       glass.time.value = t;
@@ -268,6 +274,7 @@ export function buildScene(art: Art, floatTargets: boolean) {
     dispose() {
       tiles.dispose();
       lights.dispose();
+      photos.dispose();
       glass.dispose();
       scene.traverse((obj) => {
         if (!(obj instanceof T.Mesh || obj instanceof T.Sprite)) return;

@@ -92,7 +92,7 @@ export function floor(scene: T.Scene, surface: T.Texture, floatTargets: boolean)
   mirror.receiveShadow = true;
   mirror.position.z = 2.55;
   mirror.rotation.x = -Math.PI / 2;
-  // The reflection is blurred enough to cache between camera moves.
+  // Cache the reflection between camera moves and changes to the room.
   const reflect = mirror.onBeforeRender;
   const lastView = new T.Matrix4();
   const lastProjection = new T.Matrix4();
@@ -104,11 +104,12 @@ export function floor(scene: T.Scene, surface: T.Texture, floatTargets: boolean)
     reflect.apply(this, args);
   };
   scene.add(mirror);
+  const invalidate = () => lastProjection.identity();
   return {
+    invalidate,
     setDaylight(day: boolean) {
       material.uniforms.daylight.value = day;
-      // Invalidate a stationary camera's reflection when the room changes.
-      lastProjection.identity();
+      invalidate();
     },
     dispose() {
       mirror.getRenderTarget().dispose();

@@ -1,4 +1,5 @@
 import {
+  startTransition,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -88,7 +89,7 @@ interface RoomProps {
   children: ReactNode;
 }
 
-function Home({ active, children, daylight, onWake }: RoomProps) {
+function Home({ active: page, children, daylight, onWake }: RoomProps) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const [mouseMode, setMouseMode] = useState<MouseMode>('free');
@@ -108,21 +109,33 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
   const [effect, setEffect] = useState<RoomEffect>();
   const [panel, setPanel] = useState<'menu' | 'arcade' | 'bed'>();
   const [sleeping, setSleeping] = useState(false);
+  const modal = !!panel || sleeping;
   const [sound, setSound] = useState(false);
   const [full, setFull] = useState(!!document.fullscreenElement);
+  const [viewingGallery, setViewingGallery] = useState(false);
+  const active = page ?? (viewingGallery ? 'gallery' : undefined);
   const playing = active === 'game';
   const sleepAction = daylight ? 'Wake up at night' : 'Sleep until morning';
   const pianoAction = isPlaying ? 'Pause Drive' : track === 'error' ? 'Retry Drive' : 'Play Drive';
   const soundAction = sound ? 'Mute rain and Cyberpunk 2077' : 'Play rain and Cyberpunk 2077';
 
   const exit = useCallback(() => {
+    if (active === 'gallery') return setViewingGallery(false);
     if (state?.fromRoom) navigate(-1);
     else navigate('/', { replace: true });
-  }, [state, navigate]);
+  }, [active, state, navigate]);
+
+  function returnToRoom() {
+    room.current?.resumeMouseLook();
+    exit();
+  }
 
   function launch(id: Destination) {
-    setPanel(undefined);
-    navigate('/' + id, { state: { fromRoom: true } });
+    // Keep the menu and the incoming page in one transition while it loads.
+    startTransition(() => {
+      setPanel(undefined);
+      navigate('/' + id, { state: { fromRoom: true } });
+    });
   }
 
   function pauseBackground() {
@@ -169,6 +182,7 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
   }
 
   function open(id: Action) {
+    if (id === 'gallery') return setViewingGallery(true);
     if (id === 'bed') return setPanel('bed');
     if (id === 'drink' || id === 'shower') return room.current?.setEffect(id);
     if (id === 'piano') return toggleMusic();
@@ -221,10 +235,13 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
 
   useEffect(() => {
     if (active && document.activeElement === canvas.current) canvas.current?.blur();
-    room.current?.setView(active, !!panel || sleeping);
+    room.current?.setView(active, modal);
+  }, [active, modal, status]);
+
+  useEffect(() => {
     if (panel) dialog.current?.showModal();
     else dialog.current?.close();
-  }, [active, panel, sleeping, status]);
+  }, [panel]);
 
   useEffect(() => {
     if (mouseMode !== 'blocked') return;
@@ -271,6 +288,9 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
     pad.style.setProperty('--stick-y', dy * scale * 27 + 'px');
   }
   function closeDialog() {
+    // Release the dialog's focus trap before requesting pointer lock.
+    dialog.current?.close();
+    room.current?.resumeMouseLook();
     setPanel(undefined);
   }
 
@@ -320,7 +340,7 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
     return (
       <div className="room-prompt">
         <kbd>E</kbd>
-        {id === 'piano' ? pianoAction : id === 'about' ? 'Zoom in · About me' : sections[id].name}
+        {id === 'piano' ? pianoAction : id === 'gallery' ? 'View photos' : sections[id].name}
       </div>
     );
   }
@@ -411,12 +431,22 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
         {status === 'ready' && (
           <>
             <div className={'room-aim' + (looking ? ' looking' : '') + (hover ? ' active' : '')} />
+            {!touch && !looking && !dragging && !active && !modal && (
+              <button
+                className="room-look"
+                title="Esc to release the mouse · M for menu"
+                onClick={() => room.current?.startMouseLook()}
+              >
+                <Mouse size={21} aria-hidden="true" />
+                {mouseMode === 'blocked' ? 'Retry mouse capture' : 'Click to look around'}
+              </button>
+            )}
             {hover && prompt(hover)}
             <span role="status" className="sr-only">
               {effect === 'drink' && 'Whiskey effect active. Take a shower or clear it in the menu.'}
               {effect === 'shower' && 'Refreshing shower. Vision restored.'}
             </span>
-            {mouseMode === 'blocked' && !touch && (
+            {mouseMode === 'blocked' && !touch && !modal && (
               <div className="room-capture-error" role="status">
                 Mouse capture unavailable. Use the arrow keys to look around.
               </div>
@@ -450,16 +480,6 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
                     Move
                   </span>
                   <span>
-                    <button
-                      className="room-look"
-                      title="Esc to release the mouse · M for menu"
-                      onClick={() => room.current?.startMouseLook()}
-                    >
-                      <Mouse size={18} />
-                      {mouseMode === 'blocked' ? 'Retry mouse capture' : 'Click to look around'}
-                    </button>
-                  </span>
-                  <span>
                     <MousePointer2 size={17} /> Click or <kbd>E</kbd> to interact
                   </span>
                 </div>
@@ -488,7 +508,7 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
           className="room-panel"
           aria-labelledby="room-dialog-title"
           ref={dialog}
-          onCancel={closeDialog}
+          onCancel={() => setPanel(undefined)}
           onClick={(e) => {
             if (e.currentTarget === e.target) closeDialog();
           }}
@@ -572,7 +592,7 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
         <div className="room-arcade">
           <div className="room-display">{children}</div>
           {!touch && (
-            <button className="room-exit" onClick={exit}>
+            <button className="room-exit" onClick={returnToRoom}>
               <kbd>Esc</kbd> Exit arcade
             </button>
           )}
@@ -580,8 +600,8 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
       )}
       {active && !playing && (
         <main className={'room-section room-section-' + active}>
-          {children}
-          <button className="room-back" onClick={exit} aria-label="Zoom out to room">
+          {active === 'gallery' ? <h2 className="sr-only">Travel photography</h2> : children}
+          <button className="room-back" onClick={returnToRoom} aria-label="Zoom out to room">
             {touch ? <X size={16} /> : <kbd>Esc</kbd>} Zoom out
           </button>
         </main>

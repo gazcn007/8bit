@@ -2,7 +2,7 @@ import { bedBounds, fixtures, viewpoints } from './apartment';
 import { mouseLook, type MouseMode } from './mouseLook';
 import { lens } from './lens';
 import * as T from 'three';
-import { buildScene, gallery, type Destination, type Interaction, type Target } from './scene';
+import { buildScene, gallery, type Interaction, type Target } from './scene';
 import { cabinet } from './arcade';
 import type { Art } from './textures';
 export { loadArt } from './textures';
@@ -84,12 +84,12 @@ export function createRoom(
     atStart = true;
   let hovering: Selection | undefined;
   let pendingClick: Selection | undefined;
+  let resumeLook = false;
   let flight:
     | {
         target: Target;
         position: T.Vector3;
         look: T.Quaternion;
-        initial: T.Quaternion;
         start: number;
         phase: 'in' | 'held' | 'out';
       }
@@ -140,7 +140,7 @@ export function createRoom(
       onMouseLook(mode);
     },
     (dx, dy) => {
-      if (suspended || flight || (!dx && !dy)) return;
+      if (suspended || flight?.phase === 'in' || (!dx && !dy)) return;
       // Mouse counts rotate the camera directly. Touch instead pulls the scene.
       yaw -= dx * 0.0024;
       pitch = clamp(pitch - dy * 0.0024, -1.37, 1.37);
@@ -256,7 +256,7 @@ export function createRoom(
   }
 
   function begin(target: Target) {
-    clear();
+    clearInput();
     const look = new T.Quaternion().setFromRotationMatrix(
       new T.Matrix4().lookAt(target.approach, target.center, camera.up)
     );
@@ -264,7 +264,6 @@ export function createRoom(
       target,
       position: camera.position.clone(),
       look,
-      initial: camera.quaternion.clone(),
       start: performance.now(),
       phase: 'in',
     };
@@ -272,16 +271,18 @@ export function createRoom(
 
   function pose(t: number) {
     if (!flight) return;
-    const { target, position, initial, look } = flight;
-    // Fit the wide print to the viewport before its selectable text appears.
+    const { target, position, look } = flight;
+    // Leave the whole photo frame visible, including on portrait displays.
     let end = target.approach;
-    if (target.id === 'about') {
+    if (target.id === 'gallery') {
       const height = Math.max(1.55 / 0.86, 2.097 / (camera.aspect * 0.94));
       const distance = height / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)));
       end = target.approach.clone().sub(target.center).setLength(distance).add(target.center);
     }
     camera.position.lerpVectors(position, end, t);
-    camera.quaternion.slerpQuaternions(initial, look, t);
+    // The player can turn as soon as the camera starts returning.
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    camera.quaternion.slerp(look, t);
   }
 
   function select(target?: Selection) {
@@ -303,15 +304,18 @@ export function createRoom(
     dirty = true;
   }
 
-  function clear() {
-    mouse.stop();
+  function clearInput() {
     keys.clear();
     stick.set(0, 0);
     drag = undefined;
     pendingClick = undefined;
     usingPointer = false;
     highlight();
-    canvas.style.cursor = 'crosshair';
+  }
+  function release() {
+    resumeLook = false;
+    mouse.stop();
+    clearInput();
   }
   function track(e: PointerEvent) {
     pointer.set((2 * e.clientX) / canvas.clientWidth - 1, 1 - (2 * e.clientY) / canvas.clientHeight);
@@ -320,7 +324,11 @@ export function createRoom(
   canvas.addEventListener(
     'pointerdown',
     (e) => {
-      if (e.button !== 0 || drag || flight || suspended) return;
+      if (e.button !== 0 || drag || suspended) return;
+      if (flight) {
+        if (flight.phase === 'out' && e.pointerType === 'mouse') mouse.start();
+        return;
+      }
       pendingClick = undefined;
       canvas.focus({ preventScroll: true });
       if (e.pointerType === 'mouse') {
@@ -397,15 +405,15 @@ export function createRoom(
     },
     options
   );
-  canvas.addEventListener('pointercancel', clear, options);
-  window.addEventListener('blur', clear, options);
+  canvas.addEventListener('pointercancel', clearInput, options);
+  window.addEventListener('blur', release, options);
   window.addEventListener(
     'keydown',
     (e) => {
       if (suspended || e.metaKey || e.ctrlKey || e.altKey) return;
       const key = e.key.toLowerCase();
-      if (mouse.active && (key === 'escape' || key === 'tab')) return mouse.stop();
       if (key === 'escape' && flight) zoomOut();
+      if (mouse.active && (key === 'escape' || key === 'tab')) return mouse.stop();
       if (flight) return;
       if (key === 'm' && !e.repeat) return onMenu();
       if (key === 'r') reset();
@@ -426,7 +434,15 @@ export function createRoom(
   let last = 0,
     lastPreview = -1;
   function frame(now: number) {
-    if (suspended || document.hidden) return;
+    if (document.hidden) return;
+    if (suspended) {
+      // A close-up holds the camera still but the photographs keep changing.
+      if (flight?.target.id === 'gallery' && room.updateGallery(now, reduced.matches)) {
+        output.draw(room.scene, camera);
+      }
+      return;
+    }
+    if (room.updateGallery(now, reduced.matches)) dirty = true;
     if (effect && now - started >= duration[effect] * 1000) setEffect();
     const moving = keys.size > 0 || stick.lengthSq() > 0;
     if (!dirty && !moving && !flight && (reduced.matches || now - last < 32)) return;
@@ -477,7 +493,12 @@ export function createRoom(
     reset,
     setEffect,
     startMouseLook() {
-      if (!suspended && !flight) mouse.start();
+      if (!suspended && (!flight || flight.phase === 'out')) mouse.start();
+    },
+    resumeMouseLook() {
+      // Called directly by the click that dismisses a dialog or close-up.
+      if (resumeLook && document.hasFocus()) mouse.start();
+      resumeLook = false;
     },
     setDaylight(day: boolean) {
       setEffect();
@@ -490,7 +511,7 @@ export function createRoom(
     },
     visit(name: keyof typeof viewpoints) {
       const [x, z, angle, tilt] = viewpoints[name];
-      clear();
+      clearInput();
       // A room shortcut overrides any zoom-out still returning from a page.
       flight = undefined;
       atStart = false;
@@ -505,10 +526,12 @@ export function createRoom(
       stick.set(x, y);
       atStart = usingPointer = false;
     },
-    setView(active: Destination | undefined, modal: boolean) {
+    setView(active: Target['id'] | undefined, modal: boolean) {
       suspended = !!active || modal;
       if (suspended) {
-        clear();
+        resumeLook ||= mouse.active;
+        mouse.stop();
+        clearInput();
         // Menu entries, direct links and browser history can open a section
         // without an animation having started in the room.
         if (active && flight?.target.id !== active) {
@@ -521,7 +544,10 @@ export function createRoom(
           updateEffect(performance.now());
           output.draw(room.scene, camera);
         }
-      } else zoomOut();
+      } else {
+        resumeLook = false;
+        zoomOut();
+      }
       dirty = true;
     },
     dispose() {
