@@ -47,8 +47,10 @@ function constrain(pos: T.Vector3) {
   }
 }
 
-const bed = { id: 'bed' } as const;
-type Selection = Interaction | typeof bed;
+const bed = { id: 'bed', bounds: bedBounds } as const;
+const duration = { drink: 45, shower: 5 };
+export type RoomEffect = keyof typeof duration;
+type Selection = Interaction | { id: 'bed' | RoomEffect; bounds: T.Box3 };
 export type Action = Selection['id'];
 
 export function createRoom(
@@ -58,7 +60,8 @@ export function createRoom(
   onOpen: (id: Action) => void,
   onHover: (id?: Action) => void,
   onMouseLook: (mode: MouseMode) => void,
-  onMenu: () => void
+  onMenu: () => void,
+  onEffect: (id?: RoomEffect) => void
 ) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false });
   renderer.shadowMap.enabled = true;
@@ -93,6 +96,39 @@ export function createRoom(
     | undefined;
   let usingPointer = false;
   let dirty = true;
+  reduced.addEventListener('change', () => { dirty = true; }, options);
+  let effect: RoomEffect | undefined;
+  let started = 0;
+
+  function setEffect(next?: RoomEffect) {
+    if (effect === next) return;
+    effect = next;
+    started = performance.now();
+    room.drink.update(-1, camera, true);
+    room.shower.update(0, 0);
+    output.setEffect(0, 0, 0, false);
+    onEffect(next);
+    dirty = true;
+  }
+
+  function updateEffect(now: number) {
+    if (!effect) return;
+    const t = Math.max(0, (now - started) / 1000);
+    const reducedMotion = reduced.matches;
+    const smooth = T.MathUtils.smoothstep;
+    let trip = 0;
+    let rinse = 0;
+    if (effect === 'drink') {
+      // A room shortcut can move the camera away in the middle of a sip.
+      room.drink.update(t, camera, reducedMotion || camera.position.x < 4.5 || !!flight);
+      trip = reducedMotion ? 1 : smooth(t, 0.75, 2.45) * smooth(duration.drink - t, 0, 6);
+    } else {
+      rinse = reducedMotion ? 1 : smooth(t, 0, 0.48) * smooth(duration.shower - t, 0, 1.4);
+      room.shower.update(reducedMotion ? 0 : t, rinse);
+    }
+    // Keep the interactive prints readable while the camera zooms in.
+    output.setEffect(flight ? 0 : trip, flight ? 0 : rinse, t, reducedMotion);
+  }
   const mouse = mouseLook(
     canvas,
     abort.signal,
@@ -157,12 +193,26 @@ export function createRoom(
     return position.z > 7.58 || position.x > 4.16;
   }
 
+  const forward = new T.Vector3();
+  const toward = new T.Vector3();
   function pick(mouse: T.Vector2, proximity = true) {
     camera.updateMatrixWorld();
     ray.setFromCamera(mouse, camera);
     const { x, z } = camera.position;
-    // Allow a direct click on the mattress from the bedroom entrance.
-    // When standing beside it, E and the touch prompt work at eye level.
+    // Direct clicks need a hit. E and the touch prompt also work at eye
+    // level while facing the counter or tub, including from the room shortcut.
+    const fixture = x > 4.58 ? room.drink : z > 8.04 && x < -0.73 ? room.shower : undefined;
+    if (fixture) {
+      if (fixture.id === effect) return;
+      const { bounds } = fixture;
+      if (ray.ray.intersectsBox(bounds)) return fixture;
+      const reach = fixture.id === 'drink' ? 2.94 : 3.3;
+      if (proximity && bounds.distanceToPoint(camera.position) < reach) {
+        bounds.getCenter(toward).sub(camera.position).normalize();
+        if (camera.getWorldDirection(forward).dot(toward) > 0.38) return fixture;
+      }
+      return;
+    }
     if (z > 8.04 && x > -0.57 && x < 4.4) {
       if (ray.ray.intersectsBox(bedBounds)) return bed;
       if (proximity && bedBounds.distanceToPoint(camera.position) < 1.65) return bed;
@@ -194,12 +244,12 @@ export function createRoom(
 
   function highlight(obj?: Selection) {
     if (!mouse.active) {
-      const clickable = obj && (obj.id !== 'bed' || ray.ray.intersectsBox(bedBounds));
+      const clickable = obj && (!('bounds' in obj) || ray.ray.intersectsBox(obj.bounds));
       canvas.style.cursor = clickable ? 'pointer' : 'crosshair';
     }
     if (obj === hovering) return;
-    if (hovering?.id !== 'bed') hovering?.highlight?.(false);
-    if (obj?.id !== 'bed') obj?.highlight?.(true);
+    if (hovering && 'highlight' in hovering) hovering.highlight?.(false);
+    if (obj && 'highlight' in obj) obj.highlight?.(true);
     dirty = true;
     hovering = obj;
     onHover(obj?.id);
@@ -237,7 +287,7 @@ export function createRoom(
   function select(target?: Selection) {
     if (!target || flight || suspended) return;
     // Play in the input event so browsers recognize the user's gesture.
-    if (target.id === 'piano' || target.id === 'bed') return onOpen(target.id);
+    if (target.id === 'piano' || 'bounds' in target) return onOpen(target.id);
     begin(target);
   }
 
@@ -377,6 +427,7 @@ export function createRoom(
     lastPreview = -1;
   function frame(now: number) {
     if (suspended || document.hidden) return;
+    if (effect && now - started >= duration[effect] * 1000) setEffect();
     const moving = keys.size > 0 || stick.lengthSq() > 0;
     if (!dirty && !moving && !flight && (reduced.matches || now - last < 32)) return;
     const dt = Math.min(0.06, (now - last) / 1000);
@@ -391,6 +442,7 @@ export function createRoom(
       if (t >= 1 && !returning) {
         flight.phase = 'held';
         suspended = true;
+        updateEffect(now);
         output.draw(room.scene, camera);
         onOpen(flight.target.id);
         return;
@@ -412,6 +464,7 @@ export function createRoom(
       if (!drag && (dirty || moving)) highlight(pick(usingPointer ? pointer : center));
     }
     const t = reduced.matches ? 0 : now / 1000;
+    updateEffect(now);
     room.piano.update(music.paused ? null : music.currentTime, reduced.matches);
     room.animate(t, t - lastPreview > 0.1);
     if (t - lastPreview > 0.1) lastPreview = t;
@@ -422,10 +475,12 @@ export function createRoom(
 
   return {
     reset,
+    setEffect,
     startMouseLook() {
       if (!suspended && !flight) mouse.start();
     },
     setDaylight(day: boolean) {
+      setEffect();
       room.setDaylight(day);
       output.setDaylight(day);
       dirty = true;
@@ -463,6 +518,7 @@ export function createRoom(
         if (flight && active) {
           flight.phase = 'held';
           pose(1);
+          updateEffect(performance.now());
           output.draw(room.scene, camera);
         }
       } else zoomOut();

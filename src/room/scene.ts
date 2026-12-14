@@ -244,12 +244,14 @@ export function buildScene(art: Art, floatTargets: boolean) {
   machine.center.y = machine.approach.y = 1.63;
   targets.push(machine);
   const loungeTrim = batch(scene);
-  const fixtures = apartment(scene, halo);
-  const apartmentTrim = batch(fixtures);
+  const { root, drink, shower } = apartment(scene, halo);
+  const apartmentTrim = batch(root);
   const lights = lighting(scene);
 
   return {
     scene,
+    drink,
+    shower,
     targets: [...targets, piano],
     piano,
     setDaylight(day: boolean) {
@@ -269,6 +271,7 @@ export function buildScene(art: Art, floatTargets: boolean) {
       glass.dispose();
       scene.traverse((obj) => {
         if (!(obj instanceof T.Mesh || obj instanceof T.Sprite)) return;
+        if (obj instanceof T.InstancedMesh) obj.dispose();
         obj.geometry.dispose();
         obj.material.map?.dispose();
         obj.material.dispose();

@@ -113,7 +113,7 @@ function kitchenRoom(p: T.Group, halo: T.Texture, wood: T.Material) {
     box(gate, 0x37324a, side * (0.75 + width / 2), 1.84, 0, width, 3.7, 0.165);
   }
   portal(gate, 'KITCHEN', halo);
-  kitchen(room, halo);
+  return kitchen(room, halo);
 }
 
 export function apartment(scene: T.Scene, halo: T.Texture) {
@@ -131,8 +131,8 @@ export function apartment(scene: T.Scene, halo: T.Texture) {
   box(p, 0x3c324e, 0, 1.836, 7.92, 4.61, 3.68, 0.16);
   box(p, 0xa08c7a, -0.65, 1.59, 10.4, 0.16, 3.18, 4.82);
   box(p, 0xb69d85, 0, 1.59, 12.89, 8.82, 3.19, 0.18);
-  kitchenRoom(p, halo, wood);
+  const drink = kitchenRoom(p, halo, wood);
   bedroom(group(p, 1.87, 0, 12.8, Math.PI), halo);
-  bathroom(group(p, -2.525, 0, 12.8, Math.PI), halo);
-  return p;
+  const shower = bathroom(group(p, -2.525, 0, 12.8, Math.PI), halo);
+  return { root: p, drink, shower };
 }

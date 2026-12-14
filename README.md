@@ -21,6 +21,8 @@ The room runs locally without an API key or external 3D models. The terminal and
 | Look around | Click an empty part of the room or **Click to look around**, then move the mouse. Arrow keys also work. | Drag |
 | Release the mouse | Esc | — |
 | Sleep | Approach the bed and press E, or click the bed | Tap the bed or the Sleep button |
+| Drink whiskey | Click the bottle or glass, or press E facing the island | Tap the glass or Drink whiskey |
+| Take a shower | Click the shower or tub, or press E facing the bath | Tap the shower or Take a shower |
 | Jump to a room | Press M or open Menu and select a room | Tap Menu and select a room |
 | Zoom in on the timeline, Gadgets, computer or arcade | Click or aim and press E | Tap |
 | Play or pause the piano | Click the piano or press E nearby | Tap the piano |
@@ -35,6 +37,8 @@ Mouse look hides the header, footer and music controls. Press **Esc** to bring t
 ![The workstation with a compact keyboard and open-frame ITX build](docs/desktop.webp)
 
 The [front door marked 042](docs/entrance.webp) is on the wall beside the desk. The [bedroom](docs/bedroom.webp) and [bathroom](docs/bathroom.webp) are along the back wall. The [kitchen entrance](docs/kitchen-entrance.webp) is beside the piano under the Night City sign. Walk through it to reach the [sushi and whiskey island](docs/kitchen.webp). The lounge and bedroom face different parts of one continuous city panorama.
+
+Drinking whiskey makes the room ripple and shift colors for 45 seconds. The shower clears the effect immediately and adds a brief cool tint and water droplets. Sleep or choose **Menu → Clear visual effect** to reset the view anywhere. With reduced motion enabled, the color changes are static and the view stays steady.
 
 Choose **Menu → Bedroom** or walk through the bedroom door. Interact with the bed and choose **Sleep until morning** for [sunlit streets](docs/bedroom-morning.webp), amber lighting and light controls. Return to bed and choose **Wake up at night** to bring back the neon and rain. The browser remembers your choice.
 

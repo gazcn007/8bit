@@ -13,6 +13,8 @@ import {
   Bath,
   BedDouble,
   CookingPot,
+  GlassWater,
+  ShowerHead,
   Monitor,
   Piano,
   Sofa,
@@ -36,7 +38,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import type { Action, createRoom } from '../room/controller';
+import type { Action, createRoom, RoomEffect } from '../room/controller';
 import type { MouseMode } from '../room/mouseLook';
 import type { Destination } from '../room/scene';
 import { rainSound } from '../room/audio';
@@ -61,6 +63,12 @@ const places = [
   { name: 'Bedroom', icon: BedDouble },
   { name: 'Bathroom', icon: Bath },
 ] as const;
+
+const actions = {
+  bed: { name: 'Sleep', icon: BedDouble },
+  drink: { name: 'Drink whiskey', icon: GlassWater },
+  shower: { name: 'Take a shower', icon: ShowerHead },
+};
 
 function PixelMark() {
   return (
@@ -97,6 +105,7 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [hover, setHover] = useState<Action>();
+  const [effect, setEffect] = useState<RoomEffect>();
   const [panel, setPanel] = useState<'menu' | 'arcade' | 'bed'>();
   const [sleeping, setSleeping] = useState(false);
   const [sound, setSound] = useState(false);
@@ -161,6 +170,7 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
 
   function open(id: Action) {
     if (id === 'bed') return setPanel('bed');
+    if (id === 'drink' || id === 'shower') return room.current?.setEffect(id);
     if (id === 'piano') return toggleMusic();
     if (id === 'game' && Number(localStorage.getItem('gameCurrentLevel')) > 0) {
       setPanel('arcade');
@@ -184,7 +194,8 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
           (id) => activate.current(id),
           setHover,
           setMouseMode,
-          () => setPanel('menu')
+          () => setPanel('menu'),
+          setEffect
         );
         setStatus('ready');
       } catch (error) {
@@ -283,6 +294,37 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
     );
   });
 
+  function prompt(id: Action) {
+    if (id === 'bed' || id === 'drink' || id === 'shower') {
+      const { name, icon: Icon } = actions[id];
+      return (
+        <button
+          className="room-prompt interactive"
+          aria-label={name}
+          aria-haspopup={id === 'bed' ? 'dialog' : undefined}
+          onClick={() => open(id)}
+        >
+          {!touch && <kbd>E</kbd>}
+          <Icon size={18} />
+          {name}
+        </button>
+      );
+    }
+    if (touch) {
+      return id === 'piano' && (
+        <button className="room-prompt interactive" onClick={toggleMusic}>
+          {pianoAction}
+        </button>
+      );
+    }
+    return (
+      <div className="room-prompt">
+        <kbd>E</kbd>
+        {id === 'piano' ? pianoAction : id === 'about' ? 'Zoom in · About me' : sections[id].name}
+      </div>
+    );
+  }
+
   return (
     <>
       <div
@@ -369,35 +411,11 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
         {status === 'ready' && (
           <>
             <div className={'room-aim' + (looking ? ' looking' : '') + (hover ? ' active' : '')} />
-            {hover === 'bed' ? (
-              <button
-                className="room-prompt interactive"
-                aria-label="Sleep"
-                aria-haspopup="dialog"
-                onClick={() => open('bed')}
-              >
-                {!touch && <kbd>E</kbd>}
-                <BedDouble size={18} />
-                Sleep
-              </button>
-            ) : (
-              hover &&
-              !touch && (
-                <div className="room-prompt">
-                  <kbd>E</kbd>
-                  {hover === 'piano'
-                    ? pianoAction
-                    : hover === 'about'
-                      ? 'Zoom in · About me'
-                      : sections[hover].name}
-                </div>
-              )
-            )}
-            {hover === 'piano' && touch && (
-              <button className="room-prompt interactive" onClick={toggleMusic}>
-                {pianoAction}
-              </button>
-            )}
+            {hover && prompt(hover)}
+            <span role="status" className="sr-only">
+              {effect === 'drink' && 'Whiskey effect active. Take a shower or clear it in the menu.'}
+              {effect === 'shower' && 'Refreshing shower. Vision restored.'}
+            </span>
             {mouseMode === 'blocked' && !touch && (
               <div className="room-capture-error" role="status">
                 Mouse capture unavailable. Use the arrow keys to look around.
@@ -514,6 +532,17 @@ function Home({ active, children, daylight, onWake }: RoomProps) {
               </>
             ) : (
               <>
+                {effect && (
+                  <button
+                    onClick={() => {
+                      room.current?.setEffect();
+                      closeDialog();
+                    }}
+                  >
+                    <RotateCcw size={20} />
+                    Clear visual effect
+                  </button>
+                )}
                 {links}
                 {status === 'ready' && (
                   <div className="room-places">

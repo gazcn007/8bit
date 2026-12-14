@@ -99,13 +99,49 @@ function whiskey(p: T.Group, halo: T.Texture) {
   });
   plane(bottle, ink(label), 0, 0.218, 0.098, 0.198, 0.219);
   const tumbler = group(p, -0.797, 0, 0.244);
-  shadow(tumbler, halo, 0, 0.002, 0, 0.49, 0.44);
+  const contact = shadow(p, halo, -0.797, 0.002, 0.244, 0.49, 0.44);
   cylinder(tumbler, glass, 0, 0.11, 0, 0.112, 0.22, 0.101, 32);
-  cylinder(tumbler, amber, 0, 0.081, 0, 0.103, 0.106, 0.097, 32);
-  mesh(tumbler, new T.TorusGeometry(0.11, 0.004, 6, 32), porcelain, 0, 0.22, 0).rotation.x = Math.PI / 2;
+  const pour = cylinder(tumbler, amber, 0, 0.081, 0, 0.103, 0.106, 0.097, 32);
+  const rim = mesh(tumbler, new T.TorusGeometry(0.11, 0.004, 6, 32), porcelain, 0, 0.22, 0);
+  rim.rotation.x = Math.PI / 2;
+  // These opaque pieces move with the glass, outside the static kitchen batch.
+  pour.userData.gloss = rim.userData.gloss = true;
   const ice = new T.MeshPhongMaterial({ color: 0xffe0ac, transparent: true, opacity: 0.68, depthWrite: false });
-  box(tumbler, ice, 0.024, 0.142, 0.012, 0.103, 0.092, 0.096, 0.017).rotation.set(0.15, 0.58, 0.17);
-  box(tumbler, ice, -0.043, 0.116, -0.031, 0.071, 0.094, 0.078, 0.012).rotation.z = -0.44;
+  const cubes = group(tumbler);
+  box(cubes, ice, 0.024, 0.142, 0.012, 0.103, 0.092, 0.096, 0.017).rotation.set(0.15, 0.58, 0.17);
+  box(cubes, ice, -0.043, 0.116, -0.031, 0.071, 0.094, 0.078, 0.012).rotation.z = -0.44;
+
+  const rest = tumbler.position.clone();
+  const bounds = new T.Box3().setFromCenterAndSize(
+    p.localToWorld(new T.Vector3(-0.9, 0.32, 0.08)),
+    new T.Vector3(0.61, 0.68, 0.56)
+  );
+  const hand = new T.Vector3();
+  const rotation = new T.Quaternion();
+  const local = p.getWorldQuaternion(new T.Quaternion()).invert();
+  const smooth = T.MathUtils.smootherstep;
+  return {
+    id: 'drink' as const,
+    bounds,
+    update(t: number, camera: T.Camera, reduced: boolean) {
+      const lift = reduced ? 0 : smooth(t, 0, 0.64) * (1 - smooth(t, 1.32, 1.99));
+      const sip = reduced ? Number(t >= 0) : smooth(t, 0.78, 1.25);
+      const tilt = sip * (1 - smooth(t, 1.25, 1.6));
+      tumbler.position.copy(rest);
+      tumbler.quaternion.identity();
+      if (lift > 0) {
+        hand.set(0.055, -0.25, -0.48 + tilt * 0.12).applyQuaternion(camera.quaternion).add(camera.position);
+        tumbler.position.lerp(p.worldToLocal(hand), lift);
+        tumbler.position.y += 0.22 * Math.sin(lift * Math.PI);
+        tumbler.quaternion.slerp(rotation.copy(local).multiply(camera.quaternion), lift);
+        tumbler.rotateX(tilt * 0.74);
+      }
+      contact.visible = lift < 0.04;
+      pour.scale.y = 1 - sip * 0.82;
+      pour.position.y = 0.028 + pour.scale.y * 0.053;
+      cubes.position.y = -sip * 0.06;
+    },
+  };
 }
 
 function island(p: T.Group, halo: T.Texture) {
@@ -128,7 +164,7 @@ function island(p: T.Group, halo: T.Texture) {
   box(base, 0xead3b6, 0, 0.977, 0, 2.913, 0.078, 1.019, 0.015);
   const counter = group(base, 0, 1.017, 0);
   sushi(counter, halo);
-  whiskey(counter, halo);
+  const drink = whiskey(counter, halo);
   plant(counter, 1.176, 0, -0.228, 0.398, halo);
   for (const x of [-0.84, 0.84]) {
     cylinder(base, black, x, 3, 0, 0.009, 1.28);
@@ -140,6 +176,7 @@ function island(p: T.Group, halo: T.Texture) {
     glow(base, halo, 0xffac51, x, 2.208, 0, 0.978, 0.74, 0.49);
   }
   light(base, 0xffca88, 5.5, 3.9, 0, 2.123, 0.36);
+  return drink;
 }
 
 export function kitchen(p: T.Group, halo: T.Texture) {
@@ -230,5 +267,5 @@ export function kitchen(p: T.Group, halo: T.Texture) {
   for (let i = 0; i < 3; i++) {
     cylinder(p, [0xf2e8cd, 0x5f9180, 0xe09265][i], -1.713 + i * 0.196, 2.067, 0.417, 0.084, 0.156, 0.059);
   }
-  island(p, halo);
+  return island(p, halo);
 }

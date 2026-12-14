@@ -13,6 +13,7 @@ import {
   mesh,
   paint,
   plane,
+  randomSequence,
   shadow,
 } from './model';
 import { plant } from './furniture';
@@ -181,6 +182,69 @@ function vanity(p: T.Group, halo: T.Texture) {
   plant(p, -0.687, 0.932, 0.31, 0.347, halo);
 }
 
+function rainShower(p: T.Group) {
+  const brass = 0xc09869;
+  const head = group(p, -0.61, 2.52, 0.871);
+  cylinder(head, black, 0, 0.09, -0.826, 0.098, 0.064).rotation.x = Math.PI / 2;
+  cylinder(head, brass, 0, 0.09, -0.4, 0.025, 0.843).rotation.x = Math.PI / 2;
+  cylinder(head, black, 0, 0.044, 0, 0.042, 0.149);
+  cylinder(head, brass, 0, -0.026, 0, 0.244, 0.045, 0.244, 48);
+  cylinder(head, black, 0, -0.054, 0, 0.233, 0.017, 0.233, 48);
+  for (const y of [1.29, 1.5]) {
+    cylinder(p, black, -0.61, y, 0.091, 0.065, 0.123).rotation.x = Math.PI / 2;
+    box(p, brass, -0.61, y, 0.157, 0.086, 0.014, 0.011);
+  }
+
+  // Each stream starts at a nozzle, spreads slightly and accelerates into the tub.
+  const rand = randomSequence(47);
+  const jets = Array.from({ length: 39 }, (_, i) => {
+    const radius = 0.207 * Math.sqrt(i / 39);
+    const x = radius * Math.sin(i * 2.4);
+    const z = radius * Math.cos(i * 2.4);
+    cylinder(head, brass, x, -0.065, z, 0.008, 0.012, 0.008, 6);
+    return { x, z, offset: rand(), speed: 1.3 + rand() * 0.26 };
+  });
+  const water = new T.MeshBasicMaterial({ color: 0xabf3ff, transparent: true, depthWrite: false });
+  const drops = new T.InstancedMesh(new T.SphereGeometry(1, 5, 4), water, jets.length * 9);
+  const rings = new T.InstancedMesh(new T.RingGeometry(0.9, 1, 24).rotateX(-Math.PI / 2), water, 9);
+  for (const layer of [drops, rings]) {
+    layer.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    layer.frustumCulled = false;
+    layer.visible = false;
+    head.add(layer);
+  }
+  const transform = new T.Matrix4();
+  const bounds = new T.Box3().setFromCenterAndSize(
+    p.localToWorld(new T.Vector3(0, 1.32, 0.83)),
+    new T.Vector3(2.55, 2.64, 1.62)
+  );
+  return {
+    id: 'shower' as const,
+    bounds,
+    update(t: number, strength: number) {
+      drops.visible = rings.visible = strength > 0;
+      if (!drops.visible) return;
+      water.opacity = strength * 0.49;
+      for (let i = 0; i < drops.count; i++) {
+        const jet = jets[i % jets.length];
+        const f = (Math.floor(i / jets.length) / 9 + jet.offset + t * jet.speed) % 1;
+        const fall = f * (0.42 + 0.58 * f);
+        const spread = 1 + fall * 0.51;
+        transform.makeScale(0.005, 0.037 + f * 0.076, 0.005);
+        transform.setPosition(jet.x * spread, -0.108 - fall * 1.78, jet.z * spread);
+        drops.setMatrixAt(i, transform);
+      }
+      for (let i = 0; i < rings.count; i++) {
+        const jet = jets[i * 4];
+        const r = 0.018 + 0.125 * ((t * jet.speed + jet.offset) % 1);
+        transform.makeScale(r, 1, r).setPosition(jet.x * 1.51, -1.944, jet.z * 1.51);
+        rings.setMatrixAt(i, transform);
+      }
+      drops.instanceMatrix.needsUpdate = rings.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
 export function bathroom(p: T.Group, halo: T.Texture) {
   const wall = 0x756c70;
   box(p, wall, 1.935, 1.57, 2.428, 0.12, 3.159, 4.921);
@@ -232,4 +296,5 @@ export function bathroom(p: T.Group, halo: T.Texture) {
   box(p, 0xad927e, 0, 0.033, 1.971, 1.77, 0.021, 0.685);
   light(p, 0xffdaac, 5.31, 4.2, -0.249, 2.26, 1.444);
   light(p, 0x8fc7e3, 2.53, 3.71, -0.753, 2.15, 3.288);
+  return rainShower(p);
 }
