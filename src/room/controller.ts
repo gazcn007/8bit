@@ -1,7 +1,7 @@
 import { fixtures, viewpoints } from './apartment';
 import { lens } from './lens';
 import * as T from 'three';
-import { buildScene, gallery, type Destination, type Target } from './scene';
+import { buildScene, gallery, type Destination, type Interaction, type Target } from './scene';
 import { cabinet } from './arcade';
 import type { Art } from './textures';
 export { loadArt } from './textures';
@@ -49,8 +49,9 @@ function constrain(pos: T.Vector3) {
 export function createRoom(
   canvas: HTMLCanvasElement,
   art: Art,
-  onOpen: (id: Destination) => void,
-  onHover: (id?: Destination) => void
+  music: HTMLAudioElement,
+  onOpen: (id: Interaction['id']) => void,
+  onHover: (id?: Interaction['id']) => void
 ) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false });
   const output = lens(renderer);
@@ -69,7 +70,7 @@ export function createRoom(
     pitch = -0.066,
     suspended = false,
     atStart = true;
-  let hovering: Target | undefined;
+  let hovering: Interaction | undefined;
   let flight:
     | {
         target: Target;
@@ -129,7 +130,7 @@ export function createRoom(
     camera.updateMatrixWorld();
     ray.setFromCamera(mouse, camera);
     let nearest = Infinity;
-    let selected: Target | undefined;
+    let selected: Interaction | undefined;
     for (const target of room.targets) {
       const [hit] = ray.intersectObject(target.face, false);
       if (hit && hit.distance < nearest) {
@@ -137,10 +138,21 @@ export function createRoom(
         nearest = hit.distance;
       }
     }
+    if (selected?.id === 'piano' && nearest > 3.4) return;
+    // The keyboard sits below eye level. Let a visitor walk up to it and
+    // press E without having to aim down at a single key.
+    if (
+      !selected &&
+      mouse === center &&
+      ray.ray.direction.x > 0.74 &&
+      camera.position.distanceTo(room.piano.center) < 2.48 &&
+      Math.abs(camera.position.z - room.piano.center.z) < 1.35
+    )
+      return room.piano;
     return selected;
   }
 
-  function highlight(obj?: Target) {
+  function highlight(obj?: Interaction) {
     if (obj === hovering) return;
     hovering?.highlight?.(false);
     obj?.highlight?.(true);
@@ -179,8 +191,10 @@ export function createRoom(
     camera.quaternion.slerpQuaternions(initial, look, t);
   }
 
-  function select(target?: Target) {
+  function select(target?: Interaction) {
     if (!target || flight || suspended) return;
+    // Play in the input event so browsers recognize the user's gesture.
+    if (target.id === 'piano') return onOpen('piano');
     begin(target);
   }
 
@@ -330,6 +344,7 @@ export function createRoom(
       if (!drag && (dirty || moving)) highlight(pick(usingPointer ? pointer : center));
     }
     const t = reduced.matches ? 0 : now / 1000;
+    room.piano.update(music.paused ? null : music.currentTime, reduced.matches);
     room.animate(t, t - lastPreview > 0.1);
     if (t - lastPreview > 0.1) lastPreview = t;
     output.draw(room.scene, camera);
@@ -339,6 +354,9 @@ export function createRoom(
 
   return {
     reset,
+    refreshMusic() {
+      dirty = true;
+    },
     visit(name: keyof typeof viewpoints) {
       const [x, z, angle, tilt] = viewpoints[name];
       clear();
@@ -362,7 +380,7 @@ export function createRoom(
         // without an animation having started in the room.
         if (active && flight?.target.id !== active) {
           const target = room.targets.find((item) => item.id === active);
-          if (target) begin(target);
+          if (target && target.id !== 'piano') begin(target);
         }
         if (flight && active) {
           flight.phase = 'held';

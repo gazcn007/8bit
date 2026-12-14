@@ -21,6 +21,7 @@ The room runs locally without an API key or external 3D models. The terminal and
 | Look around | Drag or use arrow keys | Swipe |
 | Jump to a room | Open Menu and select a room | Tap Menu and select a room |
 | Zoom in on the timeline, Gadgets, computer or arcade | Click or aim and press E | Tap |
+| Play or pause the piano | Click the piano or press E nearby | Tap the piano |
 | Zoom out to the previous position | Esc or Zoom out | Zoom out |
 | Return to the starting view | R or Reset view | Reset icon |
 | Exit the arcade | Esc or Exit arcade | Home button |
@@ -30,6 +31,8 @@ The illustrated timeline combines work and education. The adjacent Gadgets print
 ![The workstation with a compact keyboard and open-frame ITX build](docs/desktop.webp)
 
 The [kitchen entrance](docs/kitchen-entrance.webp) is beside the piano under the Hong Kong sign. Walk through it to reach the [sushi and whiskey island](docs/kitchen.webp). The [bedroom](docs/bedroom.webp) and [bathroom](docs/bathroom.webp) flank the door marked 042. The living room looks out over the neon skyline of Hong Kong, while the bedroom faces a lantern-lit mountain village.
+
+Choose **Menu → Piano** or walk over to the keys to play [After Hours](src/assets/audio/after-hours.m4a), an original stereo synth-pop track at 96 BPM. Its two-minute loop loads on the first play. The illuminated strip follows the beat. Use the player at the top of the screen to pause or resume anywhere in the apartment. Opening the arcade pauses the music.
 
 ## Inside the arcade
 

@@ -6,6 +6,10 @@ import {
   BedDouble,
   CookingPot,
   Monitor,
+  Piano,
+  Sofa,
+  Play,
+  Pause,
   CloudRain,
   Gamepad2,
   Maximize,
@@ -22,7 +26,8 @@ import {
   X,
 } from 'lucide-react';
 import type { createRoom } from '../room/controller';
-import type { Destination } from '../room/scene';
+import type { Destination, Interaction } from '../room/scene';
+import afterHours from '../assets/audio/after-hours.m4a?url';
 import { rainSound } from '../room/audio';
 import { useIsMobile } from '../hooks/useIsMobile';
 import '@fontsource/barlow-condensed/latin-900.css';
@@ -38,6 +43,8 @@ const sections = {
 };
 
 const places = [
+  { name: 'Lounge', icon: Sofa },
+  { name: 'Piano', icon: Piano },
   { name: 'Desk', icon: Monitor },
   { name: 'Kitchen', icon: CookingPot },
   { name: 'Bedroom', icon: BedDouble },
@@ -67,14 +74,18 @@ function Home({ active, children }: RoomProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const room = useRef<ReturnType<typeof createRoom>>();
   const audio = useRef<AudioContext>();
+  const music = useRef<HTMLAudioElement>(null);
+  const [track, setTrack] = useState<'idle' | 'playing' | 'paused' | 'error'>('idle');
+  const isPlaying = track === 'playing';
   const dialog = useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
-  const [hover, setHover] = useState<Destination>();
+  const [hover, setHover] = useState<Interaction['id']>();
   const [menu, setMenu] = useState(false);
   const [resume, setResume] = useState(false);
   const [sound, setSound] = useState(false);
   const [full, setFull] = useState(!!document.fullscreenElement);
   const playing = active === 'game';
+  const pianoAction = isPlaying ? 'Pause After Hours' : 'Play After Hours';
 
   const exit = useCallback(() => {
     if (state?.fromRoom) navigate(-1);
@@ -87,7 +98,19 @@ function Home({ active, children }: RoomProps) {
     navigate('/' + id, { state: { fromRoom: true } });
   }
 
-  function open(id: Destination) {
+  function toggleMusic() {
+    const player = music.current;
+    if (!player) return;
+    if (!player.paused) return player.pause();
+    if (player.error) player.load();
+    player.volume = 0.54;
+    player.play().catch((err) => {
+      if (err.name !== 'AbortError') setTrack('error');
+    });
+  }
+
+  function open(id: Interaction['id']) {
+    if (id === 'piano') return toggleMusic();
     if (id === 'game' && Number(localStorage.getItem('gameCurrentLevel')) > 0) {
       setMenu(false);
       setResume(true);
@@ -103,8 +126,8 @@ function Home({ active, children }: RoomProps) {
         const { createRoom, loadArt } = await import('../room/controller');
         if (!live) return;
         const art = await loadArt();
-        if (!live || !canvas.current) return;
-        room.current = createRoom(canvas.current, art, (id) => activate.current(id), setHover);
+        if (!live || !canvas.current || !music.current) return;
+        room.current = createRoom(canvas.current, art, music.current, (id) => activate.current(id), setHover);
         setStatus('ready');
       } catch (error) {
         console.error('The 3D room could not load.', error);
@@ -140,6 +163,7 @@ function Home({ active, children }: RoomProps) {
   }, [active, exit]);
 
   useEffect(() => {
+    if (playing) music.current?.pause();
     if (playing || !sound) audio.current?.suspend();
     else audio.current?.resume();
   }, [playing, sound]);
@@ -175,12 +199,33 @@ function Home({ active, children }: RoomProps) {
   return (
     <>
       <div className={'room room-' + status + (active ? ' room-focused' : '')} aria-hidden={!!active}>
+        <audio
+          ref={music}
+          src={afterHours}
+          preload="none"
+          loop
+          onPlay={() => {
+            setTrack('playing');
+            room.current?.refreshMusic();
+          }}
+          onPause={() => {
+            setTrack('paused');
+            room.current?.refreshMusic();
+          }}
+          onError={() => setTrack('error')}
+        />
         <canvas
           ref={canvas}
           tabIndex={status === 'ready' && !active ? 0 : -1}
           aria-label="Carl Liu’s 3D room. Use WASD to walk, drag or use arrow keys to look, E to interact, R to reset."
         />
         <div className="room-shade" />
+        {track !== 'idle' && (
+          <button className="room-track" aria-label={pianoAction} onClick={toggleMusic}>
+            {isPlaying ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
+            {track === 'error' ? 'Retry After Hours' : 'After Hours'}
+          </button>
+        )}
         <header className="room-header">
           <h1>
             <PixelMark />
@@ -224,8 +269,13 @@ function Home({ active, children }: RoomProps) {
             {hover && !touch && (
               <div className="room-prompt">
                 <kbd>E</kbd>
-                {hover === 'about' ? 'Zoom in · About me' : sections[hover].name}
+                {hover === 'piano' ? pianoAction : hover === 'about' ? 'Zoom in · About me' : sections[hover].name}
               </div>
+            )}
+            {hover === 'piano' && touch && (
+              <button className="room-prompt touch-piano" onClick={toggleMusic}>
+                {pianoAction}
+              </button>
             )}
             <footer className="room-footer">
               <span className="room-location">
@@ -322,7 +372,8 @@ function Home({ active, children }: RoomProps) {
                       <button
                         key={name}
                         onClick={() => {
-                          room.current?.visit(name);
+                          if (name === 'Lounge') room.current?.reset();
+                          else room.current?.visit(name);
                           closeDialog();
                         }}
                       >

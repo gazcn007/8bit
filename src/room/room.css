@@ -144,6 +144,36 @@
   padding-right: 16px;
   background: #0e0b20ec;
 }
+.room-prompt.touch-piano {
+  pointer-events: auto;
+  padding: 0 16px;
+}
+.room-track {
+  position: absolute;
+  top: calc(var(--margin) * 0.82 + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  color: var(--aqua);
+  font-size: 14px;
+  padding: 10px 15px;
+  background: #0c0a1edb;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.room-track:hover {
+  border-color: var(--aqua);
+}
+@media (max-width: 830px) {
+  .room-track {
+    top: calc(var(--margin) + 48px + env(safe-area-inset-top));
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+}
 .room-footer {
   bottom: calc(var(--margin) * 0.85 + env(safe-area-inset-bottom));
   font-size: 14px;
@@ -392,29 +422,7 @@
   .room-instructions > span::before {
     display: none;
   }
-  .room-places {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  padding-top: 12px;
-}
-.room-places h3 {
-  grid-column: 1/-1;
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.055em;
-  color: #e0d8f4;
-  padding-bottom: 4px;
-}
-.room-places button {
-  background: #ffffff09;
-  font-size: 15px;
-  padding: 12px;
-  gap: 10px;
-  border-radius: 9px;
-  border: 1px solid var(--line);
-}
-.room-display {
+  .room-display {
     transform: none;
     border-radius: 0;
   }

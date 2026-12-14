@@ -251,7 +251,9 @@ export function keyboard(p: T.Group, halo: T.Texture) {
     box(synth, 0x74294b, 1.14 * s, -0.015, 0, 0.125, 0.156, 0.632, 0.028);
   }
   box(synth, black, 0, -0.03, 0, 2.21, 0.149, 0.62, 0.032);
-  box(synth, lit(0xfe338b), 0, -0.043, 0.312, 2.17, 0.012, 0.008);
+  const stripLight = lit(0xfe338b);
+  const stripe = box(synth, stripLight, 0, -0.043, 0.312, 2.17, 0.012, 0.008);
+  stripe.userData.gloss = true;
   for (let j = 0; j < 35; j++) {
     const x = -1.02 + j * 0.06;
     box(synth, 0xe8e7d3, x, 0.058, 0.117, 0.057, 0.037, 0.37);
@@ -268,4 +270,36 @@ export function keyboard(p: T.Group, halo: T.Texture) {
     [1.303, -0.866, -0.31],
     [1.56, -0.878, -0.478],
   ]);
+  const face = box(
+    synth,
+    new T.MeshBasicMaterial({ transparent: true, opacity: 0 }),
+    0,
+    0.046,
+    0,
+    2.43,
+    0.49,
+    0.698
+  );
+  face.visible = false;
+  // A small playback cursor on the front strip follows the 16 steps of each bar.
+  const cursor = box(synth, lit(0xfff5c1), 0, -0.043, 0.318, 0.134, 0.025, 0.004);
+  cursor.userData.gloss = true;
+  let focused = false;
+  return {
+    id: 'piano' as const,
+    face,
+    center: face.localToWorld(new T.Vector3()),
+    highlight(value: boolean) {
+      focused = value;
+    },
+    update(position: number | null, reduced: boolean) {
+      const playing = position !== null;
+      stripLight.color.setHex(playing ? 0x0fc0d2 : focused ? 0xffebaf : 0xfe338b);
+      cursor.visible = playing;
+      if (playing) {
+        const step = reduced ? 0 : Math.floor((position * 16) / 2.5) % 16;
+        cursor.position.x = (step - 7.5) * (2.17 / 16);
+      }
+    },
+  };
 }

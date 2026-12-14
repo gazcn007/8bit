@@ -31,6 +31,7 @@ export const fixtures = [
 
 export const viewpoints = {
   Desk: [-1.73, 1.18, 1.36, -0.216],
+  Piano: [1.18, 2.52, -Math.PI / 2, -0.15],
   Kitchen: [kitchenWall - 5.25, kitchenCenter, -Math.PI / 2, -0.109],
   Bedroom: [0.62, 8.71, Math.PI + 0.692, -0.089],
   Bathroom: [-3.33, 8.32, Math.PI + 0.369, -0.162],

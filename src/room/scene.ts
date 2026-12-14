@@ -27,6 +27,8 @@ export const gallery = { x: 0.88, z: -2.8, yaw: -0.49 };
 export const destinations = ['about', 'gadgets', 'terminal', 'game'] as const;
 export type Destination = (typeof destinations)[number];
 
+export type Interaction = Target | ReturnType<typeof keyboard>;
+
 export interface Target {
   id: Destination;
   face: T.Object3D;
@@ -214,7 +216,7 @@ function entrance(scene: T.Scene, halo: T.Texture, art: Art) {
   neon.transparent = true;
   plane(right, neon, 0, 1.799, 0.069, 3.68, 1.84);
   light(right, 0x1c8dff, 3.2, 3.24, 0, 2, 0.68);
-  keyboard(right, halo);
+  return keyboard(right, halo);
 }
 
 export function buildScene(art: Art, canReflect: boolean) {
@@ -234,7 +236,7 @@ export function buildScene(art: Art, canReflect: boolean) {
   const terminal = target('terminal', computer.monitors, 1.45);
   terminal.highlight = computer.highlight;
   targets.push(terminal, { ...terminal, face: computer.keys }, { ...terminal, face: computer.tower });
-  entrance(scene, halo, art);
+  const piano = entrance(scene, halo, art);
   sofa(scene, halo);
   const game = arcade(scene, art, halo);
   const hit = box(
@@ -258,7 +260,8 @@ export function buildScene(art: Art, canReflect: boolean) {
 
   return {
     scene,
-    targets,
+    targets: [...targets, piano],
+    piano,
     animate(t: number, updatePreview: boolean) {
       glass.time.value = t;
       if (updatePreview) game.screen.redraw(t);
