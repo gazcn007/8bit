@@ -12,7 +12,7 @@ export function lens(renderer: T.WebGLRenderer) {
   });
   const size = new T.Vector2();
   const material = new T.ShaderMaterial({
-    uniforms: { frame: { value: frame.texture }, radius: { value: 0 } },
+    uniforms: { frame: { value: frame.texture }, radius: { value: 0 }, bloomStrength: { value: 1 } },
     vertexShader: `
       varying vec2 vUv;
       void main() {
@@ -22,6 +22,7 @@ export function lens(renderer: T.WebGLRenderer) {
     fragmentShader: `
       uniform sampler2D frame;
       uniform float radius;
+      uniform float bloomStrength;
       varying vec2 vUv;
       vec3 bloom(float lod) {
         vec3 light = textureLod(frame,vUv,lod+radius).rgb;
@@ -31,7 +32,7 @@ export function lens(renderer: T.WebGLRenderer) {
       void main() {
         vec3 color = textureLod(frame,vUv,0.).rgb;
         vec3 glow = bloom(3.) * .18 + bloom(4.) * .195 + bloom(5.) * .16;
-        gl_FragColor = vec4(color + glow * (1.-color), 1.);
+        gl_FragColor = vec4(color + bloomStrength * glow * (1.-color), 1.);
         #include <colorspace_fragment>
         float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584))));
         gl_FragColor.rgb += (grain - .5)*.017;
@@ -41,6 +42,9 @@ export function lens(renderer: T.WebGLRenderer) {
   });
   const quad = new FullScreenQuad(material);
   return {
+    setDaylight(day: boolean) {
+      material.uniforms.bloomStrength.value = day ? 0.24 : 1;
+    },
     resize() {
       renderer.getDrawingBufferSize(size);
       frame.setSize(size.x, size.y);

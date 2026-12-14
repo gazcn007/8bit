@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowUpRight,
@@ -11,6 +19,9 @@ import {
   Play,
   Pause,
   CloudRain,
+  Moon,
+  Sun,
+  Sunrise,
   Gamepad2,
   Maximize,
   Menu,
@@ -25,9 +36,9 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import type { createRoom } from '../room/controller';
-import type { Destination, Interaction } from '../room/scene';
-import afterHours from '../assets/audio/after-hours.m4a?url';
+import type { Action, createRoom } from '../room/controller';
+import type { MouseMode } from '../room/mouseLook';
+import type { Destination } from '../room/scene';
 import { rainSound } from '../room/audio';
 import { useIsMobile } from '../hooks/useIsMobile';
 import '@fontsource/barlow-condensed/latin-900.css';
@@ -64,28 +75,36 @@ function PixelMark() {
 
 interface RoomProps {
   active?: Destination;
+  daylight: boolean;
+  onWake: () => void;
   children: ReactNode;
 }
 
-function Home({ active, children }: RoomProps) {
+function Home({ active, children, daylight, onWake }: RoomProps) {
   const navigate = useNavigate();
   const { state } = useLocation();
-  const touch = useIsMobile();
+  const [mouseMode, setMouseMode] = useState<MouseMode>('free');
+  const [dragging, setDragging] = useState(false);
+  const looking = mouseMode === 'captured';
+  const touch = useIsMobile() && !looking;
   const canvas = useRef<HTMLCanvasElement>(null);
   const room = useRef<ReturnType<typeof createRoom>>();
-  const audio = useRef<AudioContext>();
+  const rain = useRef<AudioContext>();
+  const background = useRef<HTMLAudioElement>(null);
   const music = useRef<HTMLAudioElement>(null);
   const [track, setTrack] = useState<'idle' | 'playing' | 'paused' | 'error'>('idle');
   const isPlaying = track === 'playing';
   const dialog = useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
-  const [hover, setHover] = useState<Interaction['id']>();
-  const [menu, setMenu] = useState(false);
-  const [resume, setResume] = useState(false);
+  const [hover, setHover] = useState<Action>();
+  const [panel, setPanel] = useState<'menu' | 'arcade' | 'bed'>();
+  const [sleeping, setSleeping] = useState(false);
   const [sound, setSound] = useState(false);
   const [full, setFull] = useState(!!document.fullscreenElement);
   const playing = active === 'game';
-  const pianoAction = isPlaying ? 'Pause After Hours' : 'Play After Hours';
+  const sleepAction = daylight ? 'Wake up at night' : 'Sleep until morning';
+  const pianoAction = isPlaying ? 'Pause Drive' : track === 'error' ? 'Retry Drive' : 'Play Drive';
+  const soundAction = sound ? 'Mute rain and Cyberpunk 2077' : 'Play rain and Cyberpunk 2077';
 
   const exit = useCallback(() => {
     if (state?.fromRoom) navigate(-1);
@@ -93,15 +112,46 @@ function Home({ active, children }: RoomProps) {
   }, [state, navigate]);
 
   function launch(id: Destination) {
-    setMenu(false);
-    setResume(false);
+    setPanel(undefined);
     navigate('/' + id, { state: { fromRoom: true } });
+  }
+
+  function pauseBackground() {
+    background.current?.pause();
+    void rain.current?.suspend();
+  }
+
+  const playBackground = useCallback(() => {
+    const player = background.current;
+    if (!player || !player.paused) return;
+    music.current?.pause();
+    if (player.error) player.load();
+    player.volume = 0.3;
+    if (typeof AudioContext !== 'undefined') {
+      rain.current ??= rainSound();
+      void rain.current.resume();
+    }
+    player.play().catch((err) => {
+      if (err.name !== 'AbortError') {
+        pauseBackground();
+        setSound(false);
+      }
+    });
+  }, []);
+
+  function toggleBackground() {
+    // Start both sources in the click event for mobile autoplay policies.
+    if (sound) pauseBackground();
+    else playBackground();
+    setSound(!sound);
   }
 
   function toggleMusic() {
     const player = music.current;
     if (!player) return;
     if (!player.paused) return player.pause();
+    pauseBackground();
+    setSound(false);
     if (player.error) player.load();
     player.volume = 0.54;
     player.play().catch((err) => {
@@ -109,11 +159,11 @@ function Home({ active, children }: RoomProps) {
     });
   }
 
-  function open(id: Interaction['id']) {
+  function open(id: Action) {
+    if (id === 'bed') return setPanel('bed');
     if (id === 'piano') return toggleMusic();
     if (id === 'game' && Number(localStorage.getItem('gameCurrentLevel')) > 0) {
-      setMenu(false);
-      setResume(true);
+      setPanel('arcade');
     } else launch(id);
   }
   const activate = useRef(open);
@@ -127,7 +177,15 @@ function Home({ active, children }: RoomProps) {
         if (!live) return;
         const art = await loadArt();
         if (!live || !canvas.current || !music.current) return;
-        room.current = createRoom(canvas.current, art, music.current, (id) => activate.current(id), setHover);
+        room.current = createRoom(
+          canvas.current,
+          art,
+          music.current,
+          (id) => activate.current(id),
+          setHover,
+          setMouseMode,
+          () => setPanel('menu')
+        );
         setStatus('ready');
       } catch (error) {
         console.error('The 3D room could not load.', error);
@@ -141,16 +199,36 @@ function Home({ active, children }: RoomProps) {
       live = false;
       document.removeEventListener('fullscreenchange', change);
       room.current?.dispose();
-      audio.current?.close();
+      void rain.current?.close();
+      rain.current = undefined;
     };
   }, []);
 
+  useLayoutEffect(() => {
+    if (status === 'ready') room.current?.setDaylight(daylight);
+  }, [daylight, status]);
+
   useEffect(() => {
     if (active && document.activeElement === canvas.current) canvas.current?.blur();
-    room.current?.setView(active, menu || resume);
-    if (menu || resume) dialog.current?.showModal();
+    room.current?.setView(active, !!panel || sleeping);
+    if (panel) dialog.current?.showModal();
     else dialog.current?.close();
-  }, [active, menu, resume, status]);
+  }, [active, panel, sleeping, status]);
+
+  useEffect(() => {
+    if (mouseMode !== 'blocked') return;
+    const timer = window.setTimeout(() => setMouseMode('free'), 5000);
+    return () => window.clearTimeout(timer);
+  }, [mouseMode]);
+
+  useEffect(() => {
+    if (!sleeping) return;
+    const timer = window.setTimeout(() => {
+      onWake();
+      setSleeping(false);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [sleeping, onWake]);
 
   useEffect(() => {
     if (!active) return;
@@ -163,10 +241,11 @@ function Home({ active, children }: RoomProps) {
   }, [active, exit]);
 
   useEffect(() => {
-    if (playing) music.current?.pause();
-    if (playing || !sound) audio.current?.suspend();
-    else audio.current?.resume();
-  }, [playing, sound]);
+    if (playing) {
+      music.current?.pause();
+      pauseBackground();
+    } else if (sound) playBackground();
+  }, [playing, sound, playBackground]);
 
   function stick(e: PointerEvent<HTMLDivElement>) {
     const pad = e.currentTarget;
@@ -181,9 +260,17 @@ function Home({ active, children }: RoomProps) {
     pad.style.setProperty('--stick-y', dy * scale * 27 + 'px');
   }
   function closeDialog() {
-    setMenu(false);
-    setResume(false);
+    setPanel(undefined);
   }
+
+  // Touch browsers can drop :active as soon as a finger starts to move.
+  const touchGesture = {
+    onTouchMove: () => setDragging(true),
+    onTouchEnd: (event: React.TouchEvent) => {
+      if (!event.touches.length) setDragging(false);
+    },
+    onTouchCancel: () => setDragging(false),
+  };
 
   const links = (Object.keys(sections) as Destination[]).map((id) => {
     const { icon: Icon, name } = sections[id];
@@ -198,10 +285,13 @@ function Home({ active, children }: RoomProps) {
 
   return (
     <>
-      <div className={'room room-' + status + (active ? ' room-focused' : '')} aria-hidden={!!active}>
+      <div
+        className={`room room-${status}${active ? ' room-focused' : ''}${looking || dragging ? ' room-looking' : ''}`}
+        aria-hidden={!!active}
+      >
         <audio
           ref={music}
-          src={afterHours}
+          src="/music/drive.mp3"
           preload="none"
           loop
           onPlay={() => {
@@ -214,16 +304,38 @@ function Home({ active, children }: RoomProps) {
           }}
           onError={() => setTrack('error')}
         />
+        <audio
+          ref={background}
+          src="/music/cyberpunk2077.mp3"
+          preload="none"
+          loop
+          onPause={() => {
+            if (!background.current?.paused) return;
+            void rain.current?.suspend();
+            if (!playing) setSound(false);
+          }}
+          onError={() => {
+            pauseBackground();
+            setSound(false);
+          }}
+        />
         <canvas
           ref={canvas}
+          {...touchGesture}
           tabIndex={status === 'ready' && !active ? 0 : -1}
-          aria-label="Carl Liu’s 3D room. Use WASD to walk, drag or use arrow keys to look, E to interact, R to reset."
+          aria-label={
+            touch
+              ? 'Night City. Drag to look around, use the joystick to walk and tap to interact.'
+              : 'Night City. WASD to walk. Click the room for mouse look, Escape to release. Arrow keys to look, E to interact, M for menu, R to reset.'
+          }
         />
-        <div className="room-shade" />
+        <span className="sr-only" role="status">
+          {daylight ? 'Morning in Night City' : 'Night in Night City'}
+        </span>
         {track !== 'idle' && (
           <button className="room-track" aria-label={pianoAction} onClick={toggleMusic}>
             {isPlaying ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
-            {track === 'error' ? 'Retry After Hours' : 'After Hours'}
+            {track === 'error' ? 'Retry Drive' : 'Drive'}
           </button>
         )}
         <header className="room-header">
@@ -234,18 +346,9 @@ function Home({ active, children }: RoomProps) {
             </span>
           </h1>
           <div className="room-actions">
-            {typeof AudioContext !== 'undefined' && (
-              <button
-                title={sound ? 'Mute rain' : 'Listen to rain'}
-                aria-pressed={sound}
-                onClick={() => {
-                  audio.current ??= rainSound();
-                  setSound(!sound);
-                }}
-              >
-                {sound ? <Volume2 /> : <VolumeX />}
-              </button>
-            )}
+            <button title={soundAction} aria-pressed={sound} onClick={toggleBackground}>
+              {sound ? <Volume2 /> : <VolumeX />}
+            </button>
             {document.fullscreenEnabled && (
               <button
                 title={full ? 'Exit fullscreen' : 'Enter fullscreen'}
@@ -257,7 +360,7 @@ function Home({ active, children }: RoomProps) {
                 {full ? <Minimize /> : <Maximize />}
               </button>
             )}
-            <button aria-label="Menu" onClick={() => setMenu(true)} aria-haspopup="dialog">
+            <button aria-label="Menu" onClick={() => setPanel('menu')} aria-haspopup="dialog">
               <Menu />
               Menu
             </button>
@@ -265,27 +368,51 @@ function Home({ active, children }: RoomProps) {
         </header>
         {status === 'ready' && (
           <>
-            <div className={'room-aim' + (hover ? ' active' : '')} />
-            {hover && !touch && (
-              <div className="room-prompt">
-                <kbd>E</kbd>
-                {hover === 'piano' ? pianoAction : hover === 'about' ? 'Zoom in · About me' : sections[hover].name}
-              </div>
+            <div className={'room-aim' + (looking ? ' looking' : '') + (hover ? ' active' : '')} />
+            {hover === 'bed' ? (
+              <button
+                className="room-prompt interactive"
+                aria-label="Sleep"
+                aria-haspopup="dialog"
+                onClick={() => open('bed')}
+              >
+                {!touch && <kbd>E</kbd>}
+                <BedDouble size={18} />
+                Sleep
+              </button>
+            ) : (
+              hover &&
+              !touch && (
+                <div className="room-prompt">
+                  <kbd>E</kbd>
+                  {hover === 'piano'
+                    ? pianoAction
+                    : hover === 'about'
+                      ? 'Zoom in · About me'
+                      : sections[hover].name}
+                </div>
+              )
             )}
             {hover === 'piano' && touch && (
-              <button className="room-prompt touch-piano" onClick={toggleMusic}>
+              <button className="room-prompt interactive" onClick={toggleMusic}>
                 {pianoAction}
               </button>
             )}
+            {mouseMode === 'blocked' && !touch && (
+              <div className="room-capture-error" role="status">
+                Mouse capture unavailable. Use the arrow keys to look around.
+              </div>
+            )}
             <footer className="room-footer">
               <span className="room-location">
-                <CloudRain size={19} />
-                Hong Kong
+                {daylight ? <Sun size={19} /> : <CloudRain size={19} />}
+                Night City
               </span>
               {touch ? (
                 <>
                   <div
                     className="room-stick"
+                    {...touchGesture}
                     onPointerDown={stick}
                     onPointerMove={stick}
                     onLostPointerCapture={stick}
@@ -305,7 +432,14 @@ function Home({ active, children }: RoomProps) {
                     Move
                   </span>
                   <span>
-                    <Mouse size={18} /> Drag to look
+                    <button
+                      className="room-look"
+                      title="Esc to release the mouse · M for menu"
+                      onClick={() => room.current?.startMouseLook()}
+                    >
+                      <Mouse size={18} />
+                      {mouseMode === 'blocked' ? 'Retry mouse capture' : 'Click to look around'}
+                    </button>
                   </span>
                   <span>
                     <MousePointer2 size={17} /> Click or <kbd>E</kbd> to interact
@@ -345,8 +479,24 @@ function Home({ active, children }: RoomProps) {
             <button title="Close" onClick={closeDialog}>
               <X size={20} />
             </button>
-            <h2 id="room-dialog-title">{resume ? 'Arcade' : 'Menu'}</h2>
-            {resume ? (
+            <h2 id="room-dialog-title">
+              {panel === 'bed' ? 'Sleep' : panel === 'arcade' ? 'Arcade' : 'Menu'}
+            </h2>
+            {panel === 'bed' ? (
+              <>
+                <button
+                  onClick={() => {
+                    closeDialog();
+                    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) onWake();
+                    else setSleeping(true);
+                  }}
+                >
+                  {daylight ? <Moon size={20} /> : <Sunrise size={20} />}
+                  {sleepAction}
+                </button>
+                <button onClick={closeDialog}>Stay awake</button>
+              </>
+            ) : panel === 'arcade' ? (
               <>
                 <button onClick={() => launch('game')}>
                   <Gamepad2 size={20} />
@@ -387,6 +537,7 @@ function Home({ active, children }: RoomProps) {
             )}
           </div>
         </dialog>
+        <div className={'room-sleep' + (sleeping ? ' asleep' : '')} aria-hidden="true" />
       </div>
       {playing && (
         <div className="room-arcade">

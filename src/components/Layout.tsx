@@ -1,5 +1,5 @@
 import Room from '../pages/Home';
-import React, { useEffect } from 'react';
+import React, { useLayoutEffect, useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import Dock, { DockItemData } from './Dock';
 import { Home, User, TerminalSquare, Package } from 'lucide-react';
@@ -22,8 +22,26 @@ const Layout: React.FC = () => {
   const location = useLocation();
   const isMobile = useIsMobile();
 
+  const [daylight, setDaylight] = useState(() => {
+    try {
+      return localStorage.getItem('nightCityTime') === 'morning';
+    } catch {
+      return false;
+    }
+  });
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = daylight ? 'light' : 'dark';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', daylight ? '#fff4e5' : '#090715');
+    try {
+      localStorage.setItem('nightCityTime', daylight ? 'morning' : 'night');
+    } catch {
+      // Continue with in-memory time when storage is disabled.
+    }
+  }, [daylight]);
+
   // Tell CSS which page we're on so the accent token resolves correctly.
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.setAttribute('data-page', pageKeyForPath(location.pathname));
   }, [location.pathname]);
 
@@ -37,15 +55,17 @@ const Layout: React.FC = () => {
     (section === 'game' && location.state?.fromRoom)
   ) {
     return (
-      <Room active={section || undefined}>
-        <Outlet />
+      <Room active={section || undefined} daylight={daylight} onWake={() => setDaylight(!daylight)}>
+        <Outlet context={{ daylight }} />
       </Room>
     );
   }
   // Mobile game controls occupy the same space as the navigation dock.
   const hideDock = isMobile && location.pathname === '/game';
 
-  const c = { home: '#00FF41', about: '#FF6B35', gadgets: '#9B59B6', terminal: '#FFE66D' };
+  const c = daylight
+    ? { home: '#94410d', about: '#a73317', gadgets: '#743468', terminal: '#89390e' }
+    : { home: '#00FF41', about: '#FF6B35', gadgets: '#9B59B6', terminal: '#FFE66D' };
 
   const dockItems: DockItemData[] = [
     {
@@ -73,7 +93,7 @@ const Layout: React.FC = () => {
   return (
     <div className="relative w-full min-h-screen min-h-[100dvh] bg-[var(--paper)]">
       <main className="w-full min-h-screen min-h-[100dvh]">
-        <Outlet />
+        <Outlet context={{ daylight }} />
       </main>
 
       {!hideDock && (

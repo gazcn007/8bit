@@ -12,12 +12,12 @@ import {
   light,
   lit,
   mesh,
-  paint,
   pink,
   plane,
   randomSequence,
   shadow,
   steel,
+  ThemedTexture,
 } from './model';
 
 const books = [0xd55650, 0x3f5879, 0xc5aca4, 0x94629e, 0xd3a777, 0x5673ac, 0x572c5c];
@@ -177,11 +177,11 @@ export function desk(p: T.Group, halo: T.Texture) {
     box(monitor, steel, 0, -0.358, -0.085, 0.103, 0.696, 0.102);
     box(monitor, black, 0, -0.653, -0.066, 0.441, 0.03, 0.286, 0.013);
     box(monitor, black, 0, 0, 0, 1.38, 0.793, 0.092, 0.028);
-    const display = paint(768, 420, (c) => {
-      c.fillStyle = '#110d28';
+    const display = new ThemedTexture(768, 420, (c, day) => {
+      c.fillStyle = day ? '#fff5df' : '#110d28';
       c.fillRect(0, 0, 768, 420);
       if (s === 1) {
-        c.fillStyle = '#302254';
+        c.fillStyle = day ? '#f4c99b' : '#302254';
         c.fillRect(0, 0, 768, 64);
         for (const [i, dot] of ['#ff5789', '#ffd974', '#5bedd7'].entries()) {
           c.fillStyle = dot;
@@ -189,23 +189,26 @@ export function desk(p: T.Group, halo: T.Texture) {
           c.arc(38 + i * 35, 32, 10, 0, Math.PI * 2);
           c.fill();
         }
-        c.fillStyle = '#d2c9ef';
+        c.fillStyle = day ? '#60391c' : '#d2c9ef';
         c.font = 'bold 24px monospace';
         c.fillText('carl@night-city   ~', 261, 40);
-        c.fillStyle = '#4ef4f4';
+        c.fillStyle = day ? '#953e0c' : '#4ef4f4';
         c.font = '900 136px "Barlow Condensed"';
         c.fillText('> TERMINAL', 63, 243, 560);
-        c.fillStyle = '#ff68a5';
+        c.fillStyle = day ? '#c94d16' : '#ff68a5';
         c.fillRect(640, 225, 56, 18);
-        c.fillStyle = '#fff5eb';
+        c.fillStyle = day ? '#391e10' : '#fff5eb';
         c.font = 'bold 32px monospace';
         c.fillText('Ask me anything', 72, 322);
       } else {
         const rand = randomSequence(305);
+        const colors = day
+          ? ['#853d85', '#ce5325', '#4b587c', '#1a716b']
+          : ['#c089ef', '#ff56b3', '#989fee', '#1bdccc'];
         for (let y = 0; y < 22; y++) {
           let x = 25 + (y % 5) * 27;
           for (let j = 0; j < 5; j++) {
-            c.fillStyle = ['#c089ef', '#ff56b3', '#989fee', '#1bdccc'][Math.floor(rand() * 4)];
+            c.fillStyle = colors[Math.floor(rand() * 4)];
             const w = 8 + rand() * 98;
             c.fillRect(x, 14 + 18 * y, w, 7);
             x += w + 15;

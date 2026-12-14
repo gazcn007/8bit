@@ -1,4 +1,5 @@
-import { fixtures, viewpoints } from './apartment';
+import { bedBounds, fixtures, viewpoints } from './apartment';
+import { mouseLook, type MouseMode } from './mouseLook';
 import { lens } from './lens';
 import * as T from 'three';
 import { buildScene, gallery, type Destination, type Interaction, type Target } from './scene';
@@ -46,14 +47,22 @@ function constrain(pos: T.Vector3) {
   }
 }
 
+const bed = { id: 'bed' } as const;
+type Selection = Interaction | typeof bed;
+export type Action = Selection['id'];
+
 export function createRoom(
   canvas: HTMLCanvasElement,
   art: Art,
   music: HTMLAudioElement,
-  onOpen: (id: Interaction['id']) => void,
-  onHover: (id?: Interaction['id']) => void
+  onOpen: (id: Action) => void,
+  onHover: (id?: Action) => void,
+  onMouseLook: (mode: MouseMode) => void,
+  onMenu: () => void
 ) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
   const output = lens(renderer);
   const room = buildScene(art, renderer.extensions.has('EXT_color_buffer_float'));
   const camera = new T.PerspectiveCamera(59, 1, 0.035, 45);
@@ -70,7 +79,8 @@ export function createRoom(
     pitch = -0.066,
     suspended = false,
     atStart = true;
-  let hovering: Interaction | undefined;
+  let hovering: Selection | undefined;
+  let pendingClick: Selection | undefined;
   let flight:
     | {
         target: Target;
@@ -83,6 +93,25 @@ export function createRoom(
     | undefined;
   let usingPointer = false;
   let dirty = true;
+  const mouse = mouseLook(
+    canvas,
+    abort.signal,
+    (mode) => {
+      usingPointer = false;
+      if (mode !== 'captured') keys.clear();
+      canvas.style.cursor = mode === 'captured' ? 'none' : 'crosshair';
+      dirty = true;
+      onMouseLook(mode);
+    },
+    (dx, dy) => {
+      if (suspended || flight || (!dx && !dy)) return;
+      // Mouse counts rotate the camera directly. Touch instead pulls the scene.
+      yaw -= dx * 0.0024;
+      pitch = clamp(pitch - dy * 0.0024, -1.37, 1.37);
+      atStart = usingPointer = false;
+      dirty = true;
+    }
+  );
 
   function reset() {
     camera.position.copy(start);
@@ -105,7 +134,11 @@ export function createRoom(
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
     camera.aspect = width / height;
-    camera.fov = clamp(T.MathUtils.radToDeg(2 * Math.atan(0.916 / camera.aspect)), height < 500 ? 56 : 49, 76);
+    camera.fov = clamp(
+      T.MathUtils.radToDeg(2 * Math.atan(0.916 / camera.aspect)),
+      height < 500 ? 56 : 49,
+      76
+    );
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65, Math.sqrt(3050000 / (width * height))));
     renderer.setSize(width, height, false);
@@ -124,11 +157,18 @@ export function createRoom(
     return position.z > 7.58 || position.x > 4.16;
   }
 
-  function pick(mouse: T.Vector2) {
-    // The portfolio is in the front room. Do not pick through partitions.
-    if (outsideLounge(camera.position)) return;
+  function pick(mouse: T.Vector2, proximity = true) {
     camera.updateMatrixWorld();
     ray.setFromCamera(mouse, camera);
+    const { x, z } = camera.position;
+    // Allow a direct click on the mattress from the bedroom entrance.
+    // When standing beside it, E and the touch prompt work at eye level.
+    if (z > 8.04 && x > -0.57 && x < 4.4) {
+      if (ray.ray.intersectsBox(bedBounds)) return bed;
+      if (proximity && bedBounds.distanceToPoint(camera.position) < 1.65) return bed;
+      return;
+    }
+    if (outsideLounge(camera.position)) return;
     let nearest = Infinity;
     let selected: Interaction | undefined;
     for (const target of room.targets) {
@@ -152,14 +192,17 @@ export function createRoom(
     return selected;
   }
 
-  function highlight(obj?: Interaction) {
+  function highlight(obj?: Selection) {
+    if (!mouse.active) {
+      const clickable = obj && (obj.id !== 'bed' || ray.ray.intersectsBox(bedBounds));
+      canvas.style.cursor = clickable ? 'pointer' : 'crosshair';
+    }
     if (obj === hovering) return;
-    hovering?.highlight?.(false);
-    obj?.highlight?.(true);
+    if (hovering?.id !== 'bed') hovering?.highlight?.(false);
+    if (obj?.id !== 'bed') obj?.highlight?.(true);
     dirty = true;
     hovering = obj;
     onHover(obj?.id);
-    canvas.style.cursor = obj ? 'pointer' : 'grab';
   }
 
   function begin(target: Target) {
@@ -191,10 +234,10 @@ export function createRoom(
     camera.quaternion.slerpQuaternions(initial, look, t);
   }
 
-  function select(target?: Interaction) {
+  function select(target?: Selection) {
     if (!target || flight || suspended) return;
     // Play in the input event so browsers recognize the user's gesture.
-    if (target.id === 'piano') return onOpen('piano');
+    if (target.id === 'piano' || target.id === 'bed') return onOpen(target.id);
     begin(target);
   }
 
@@ -211,12 +254,14 @@ export function createRoom(
   }
 
   function clear() {
+    mouse.stop();
     keys.clear();
     stick.set(0, 0);
     drag = undefined;
+    pendingClick = undefined;
     usingPointer = false;
     highlight();
-    canvas.style.cursor = 'grab';
+    canvas.style.cursor = 'crosshair';
   }
   function track(e: PointerEvent) {
     pointer.set((2 * e.clientX) / canvas.clientWidth - 1, 1 - (2 * e.clientY) / canvas.clientHeight);
@@ -226,7 +271,18 @@ export function createRoom(
     'pointerdown',
     (e) => {
       if (e.button !== 0 || drag || flight || suspended) return;
+      pendingClick = undefined;
       canvas.focus({ preventScroll: true });
+      if (e.pointerType === 'mouse') {
+        if (mouse.active) pendingClick = pick(center);
+        else {
+          track(e);
+          pendingClick = pick(pointer, false);
+          if (!pendingClick) mouse.start();
+        }
+        return;
+      }
+      mouse.stop();
       canvas.setPointerCapture(e.pointerId);
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, pitch, moved: false };
     },
@@ -235,7 +291,7 @@ export function createRoom(
   canvas.addEventListener(
     'pointermove',
     (e) => {
-      if (suspended || flight) return;
+      if (suspended || flight || mouse.active) return;
       if (!drag) {
         if (e.pointerType === 'mouse') {
           track(e);
@@ -250,7 +306,6 @@ export function createRoom(
       drag.moved = true;
       atStart = usingPointer = false;
       highlight();
-      canvas.style.cursor = 'grabbing';
       const k = Math.max(0.0037, 2.44 / canvas.clientWidth);
       yaw = drag.yaw + x * k;
       pitch = clamp(drag.pitch + y * Math.min(0.004, k), -1.37, 1.37);
@@ -264,13 +319,23 @@ export function createRoom(
       if (drag?.id !== e.pointerId) return;
       const click = !drag.moved;
       drag = undefined;
-      canvas.style.cursor = 'grab';
       if (click) {
         track(e);
-        select(pick(pointer));
+        pendingClick = pick(pointer, false);
       } else {
         dirty = true;
       }
+    },
+    options
+  );
+  // Touch sends a synthetic click after pointerup. Open the dialog on
+  // that click so the same tap can't land on a newly opened choice.
+  canvas.addEventListener(
+    'click',
+    () => {
+      if (suspended || flight) return;
+      select(pendingClick);
+      pendingClick = undefined;
     },
     options
   );
@@ -278,7 +343,7 @@ export function createRoom(
     'pointerleave',
     () => {
       usingPointer = false;
-      highlight();
+      if (!suspended && !drag && !flight) highlight(pick(center));
     },
     options
   );
@@ -289,10 +354,13 @@ export function createRoom(
     (e) => {
       if (suspended || e.metaKey || e.ctrlKey || e.altKey) return;
       const key = e.key.toLowerCase();
+      if (mouse.active && (key === 'escape' || key === 'tab')) return mouse.stop();
       if (key === 'escape' && flight) zoomOut();
       if (flight) return;
+      if (key === 'm' && !e.repeat) return onMenu();
       if (key === 'r') reset();
-      if (!e.repeat && (key === 'e' || (key === 'enter' && e.target === canvas))) select(hovering ?? pick(center));
+      if (!e.repeat && (key === 'e' || (key === 'enter' && e.target === canvas)))
+        select(hovering ?? pick(center));
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
         e.preventDefault();
         keys.add(key);
@@ -354,16 +422,26 @@ export function createRoom(
 
   return {
     reset,
+    startMouseLook() {
+      if (!suspended && !flight) mouse.start();
+    },
+    setDaylight(day: boolean) {
+      room.setDaylight(day);
+      output.setDaylight(day);
+      dirty = true;
+    },
     refreshMusic() {
       dirty = true;
     },
     visit(name: keyof typeof viewpoints) {
       const [x, z, angle, tilt] = viewpoints[name];
       clear();
+      // A room shortcut overrides any zoom-out still returning from a page.
+      flight = undefined;
       atStart = false;
       camera.position.set(x, start.y, z);
       yaw = angle;
-      // Keep the village and bedside light together in a portrait viewport.
+      // Keep the window and bedside light together in a portrait viewport.
       if (name === 'Bedroom') yaw += 0.18 * clamp((1 - camera.aspect) / 0.55, 0, 1);
       pitch = tilt;
       dirty = true;

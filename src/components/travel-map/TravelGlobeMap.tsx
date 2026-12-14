@@ -1,5 +1,6 @@
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { useCallback, useMemo, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import Map, { Marker, NavigationControl, Popup, ViewStateChangeEvent } from 'react-map-gl/mapbox';
 
 export interface TravelMarker {
@@ -34,7 +35,7 @@ const getMarkerColor = (marker: TravelMarker) => marker.color ?? '#FFE66D';
 
 const pickImages = (images: string[] = [], count = 5) => images.slice(0, count);
 
-const darkPixelMapStyle = {
+const pixelMapStyle = (daylight: boolean): mapboxgl.StyleSpecification => ({
   version: 8,
   sources: {
     composite: {
@@ -45,27 +46,27 @@ const darkPixelMapStyle = {
   sprite: 'mapbox://sprites/mapbox/dark-v11',
   glyphs: 'mapbox://fonts/mapbox/{fontstack}/{range}.pbf',
   layers: [
-    { id: 'background', type: 'background', paint: { 'background-color': '#020202' } },
+    { id: 'background', type: 'background', paint: { 'background-color': daylight ? '#ffecd0' : '#020202' } },
     {
       id: 'water',
       type: 'fill',
       source: 'composite',
       'source-layer': 'water',
-      paint: { 'fill-color': '#050b10', 'fill-opacity': 1 },
+      paint: { 'fill-color': daylight ? '#badddc' : '#050b10', 'fill-opacity': 1 },
     },
     {
       id: 'landuse',
       type: 'fill',
       source: 'composite',
       'source-layer': 'landuse',
-      paint: { 'fill-color': '#070707', 'fill-opacity': 0.55 },
+      paint: { 'fill-color': daylight ? '#f5c998' : '#070707', 'fill-opacity': 0.55 },
     },
     {
       id: 'admin-boundaries',
       type: 'line',
       source: 'composite',
       'source-layer': 'admin',
-      paint: { 'line-color': '#FFE66D', 'line-opacity': 0.26, 'line-width': 0.8 },
+      paint: { 'line-color': daylight ? '#943b0d' : '#FFE66D', 'line-opacity': 0.26, 'line-width': 0.8 },
     },
     {
       id: 'roads',
@@ -73,7 +74,7 @@ const darkPixelMapStyle = {
       source: 'composite',
       'source-layer': 'road',
       minzoom: 2,
-      paint: { 'line-color': '#FFE66D', 'line-opacity': 0.14, 'line-width': 0.7 },
+      paint: { 'line-color': daylight ? '#943b0d' : '#FFE66D', 'line-opacity': 0.14, 'line-width': 0.7 },
     },
     {
       id: 'place-labels',
@@ -87,14 +88,14 @@ const darkPixelMapStyle = {
         'text-size': ['interpolate', ['linear'], ['zoom'], 1, 9, 4, 13],
       },
       paint: {
-        'text-color': '#FFE66D',
+        'text-color': daylight ? '#692504' : '#FFE66D',
         'text-opacity': 0.84,
-        'text-halo-color': '#000000',
+        'text-halo-color': daylight ? '#fff4e5' : '#000000',
         'text-halo-width': 1.5,
       },
     },
   ],
-} as mapboxgl.StyleSpecification;
+});
 
 const TravelGlobeMap = ({
   width = '100%',
@@ -106,6 +107,8 @@ const TravelGlobeMap = ({
   showPhotoCards = true,
   onMarkerClick,
 }: TravelGlobeMapProps) => {
+  const daylight = useOutletContext<{ daylight: boolean }>()?.daylight ?? false;
+  const mapStyle = useMemo(() => pixelMapStyle(daylight), [daylight]);
   const [viewState, setViewState] = useState(initialViewState);
   const [selectedMarker, setSelectedMarker] = useState<TravelMarker | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -126,7 +129,7 @@ const TravelGlobeMap = ({
   if (!mapboxToken) {
     return (
       <div
-        className="flex items-center justify-center border-2 border-[#FFE66D] bg-black p-6 text-center text-xs leading-6 text-[#FFE66D]"
+        className="flex items-center justify-center border-2 border-[var(--accent)] bg-[var(--paper)] p-6 text-center text-xs leading-6 text-[var(--accent)]"
         style={{ width, height }}
       >
         SET VITE_MAPBOX_TOKEN IN YOUR ENVIRONMENT TO LOAD THE JOURNEY MAP.
@@ -135,12 +138,12 @@ const TravelGlobeMap = ({
   }
 
   return (
-    <div className="relative overflow-hidden bg-black" style={{ width, height }}>
+    <div className="relative overflow-hidden bg-[var(--paper)]" style={{ width, height }}>
       <div className="pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(rgba(255,230,109,0.08)_1px,transparent_1px)] bg-[length:100%_6px] opacity-35" />
       <Map
         {...viewState}
         style={{ width: '100%', height: '100%' }}
-        mapStyle={darkPixelMapStyle}
+        mapStyle={mapStyle}
         mapboxAccessToken={mapboxToken}
         onMove={handleMove}
         onClick={(event) => {
@@ -151,11 +154,11 @@ const TravelGlobeMap = ({
         projection="globe"
         attributionControl={false}
         fog={{
-          color: '#030303',
-          'high-color': '#FFE66D',
+          color: daylight ? '#ffe2bc' : '#030303',
+          'high-color': daylight ? '#ffc576' : '#FFE66D',
           'horizon-blend': 0.06,
-          'space-color': '#000000',
-          'star-intensity': 0.9,
+          'space-color': daylight ? '#fff4e5' : '#000000',
+          'star-intensity': daylight ? 0 : 0.9,
         }}
       >
         <NavigationControl showCompass={false} />
@@ -169,12 +172,12 @@ const TravelGlobeMap = ({
                 type="button"
                 aria-label={marker.name ?? 'Travel marker'}
                 onClick={interactiveMarkers ? () => handleMarkerClick(marker) : undefined}
-                className="rounded-none border-2 border-black transition-transform hover:scale-125"
+                className="rounded-none border-2 border-[var(--paper)] transition-transform hover:scale-125"
                 style={{
                   width: size,
                   height: size,
                   backgroundColor: markerColor,
-                  boxShadow: `0 0 0 2px #FFE66D, 0 0 16px ${markerColor}`,
+                  boxShadow: `0 0 0 2px var(--accent), 0 0 16px ${markerColor}`,
                   imageRendering: 'pixelated',
                 }}
               />
@@ -191,7 +194,7 @@ const TravelGlobeMap = ({
             closeOnClick={false}
             className="travel-map-popup"
           >
-            <div className="max-w-xs bg-black text-[#FFE66D]">
+            <div className="max-w-xs bg-[var(--paper)] text-[var(--accent)]">
               <h3 className="mb-2 text-sm font-bold">{selectedMarker.name}</h3>
               <p className="mb-2 text-xs leading-5">{selectedMarker.description}</p>
               <div className="text-[0.65rem] opacity-70">
@@ -209,7 +212,7 @@ const TravelGlobeMap = ({
               type="button"
               key={src}
               onClick={() => setSelectedImage(src)}
-              className="group h-24 w-24 flex-shrink-0 border-2 border-[#FFE66D] bg-black transition-all duration-300 hover:z-10 hover:-translate-y-4 hover:scale-125 hover:shadow-[0_0_24px_#FFE66D] md:h-32 md:w-32"
+              className="group h-24 w-24 flex-shrink-0 border-2 border-[var(--accent)] bg-[var(--paper)] transition-all duration-300 hover:z-10 hover:-translate-y-4 hover:scale-125 hover:shadow-[0_0_24px_var(--accent)] md:h-32 md:w-32"
               style={{ rotate: `${(index - 2) * 2}deg` }}
             >
               <img
@@ -223,49 +226,51 @@ const TravelGlobeMap = ({
       )}
 
       {selectedImage && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/95 p-6" onClick={() => setSelectedImage(null)}>
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-[var(--panel)] p-6" onClick={() => setSelectedImage(null)}>
           <button
             type="button"
-            className="absolute right-5 top-5 border-2 border-[#FFE66D] bg-black px-3 py-2 text-[#FFE66D] hover:bg-[#FFE66D] hover:text-black"
+            className="absolute right-5 top-5 border-2 border-[var(--accent)] bg-[var(--paper)] px-3 py-2 text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--paper)]"
             onClick={() => setSelectedImage(null)}
           >
             X
           </button>
-          <img src={selectedImage} alt="Travel fullscreen" className="max-h-[90vh] max-w-[90vw] border-2 border-[#FFE66D] object-contain" />
+          <img src={selectedImage} alt="Travel fullscreen" className="max-h-[90vh] max-w-[90vw] border-2 border-[var(--accent)] object-contain" />
         </div>
       )}
 
       <style>{`
         .travel-map-popup .mapboxgl-popup-content {
-          background: #000 !important;
-          border: 2px solid #FFE66D !important;
+          background: var(--paper) !important;
+          border: 2px solid var(--accent) !important;
           border-radius: 0 !important;
-          box-shadow: 0 0 18px rgba(255, 230, 109, 0.38) !important;
-          color: #FFE66D !important;
+          box-shadow: var(--glow-box) !important;
+          color: var(--accent) !important;
           padding: 12px !important;
         }
         .travel-map-popup .mapboxgl-popup-tip {
-          border-top-color: #FFE66D !important;
-          border-bottom-color: #FFE66D !important;
+          border-top-color: var(--accent) !important;
+          border-bottom-color: var(--accent) !important;
         }
         .travel-map-popup .mapboxgl-popup-close-button {
-          color: #FFE66D !important;
+          color: var(--accent) !important;
           font-size: 18px !important;
           padding: 4px 8px !important;
         }
         .travel-map-popup .mapboxgl-popup-close-button:hover {
-          background: #FFE66D !important;
-          color: #000 !important;
+          background: var(--accent) !important;
+          color: var(--paper) !important;
         }
         .mapboxgl-ctrl-group {
-          background: #000 !important;
-          border: 2px solid #FFE66D !important;
+          background: var(--paper) !important;
+          border: 2px solid var(--accent) !important;
           border-radius: 0 !important;
           box-shadow: none !important;
         }
         .mapboxgl-ctrl-group button {
-          background: #000 !important;
-          color: #FFE66D !important;
+          background: var(--paper) !important;
+          color: var(--accent) !important;
+        }
+        [data-theme='dark'] .mapboxgl-ctrl-group button {
           filter: invert(88%) sepia(51%) saturate(438%) hue-rotate(352deg) brightness(104%) contrast(101%);
         }
       `}</style>

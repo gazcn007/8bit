@@ -853,7 +853,7 @@ const Terminal: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleClearConversation}
-                  className="border-2 border-[var(--accent)] bg-[var(--accent)] px-4 py-3 text-xs text-[var(--paper)] hover:bg-white"
+                  className="border-2 border-[var(--accent)] bg-[var(--accent)] px-4 py-3 text-xs text-[var(--paper)] hover:bg-[var(--ink)]"
                 >
                   CLEAR
                 </button>

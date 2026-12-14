@@ -455,7 +455,7 @@ const Game: React.FC = () => {
   }
 
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-black">
+    <div className="relative w-full h-screen overflow-hidden bg-[var(--paper)]">
       <motion.div
         key={level.id}
         className="absolute inset-0"
@@ -474,12 +474,7 @@ const Game: React.FC = () => {
 
       <div className="absolute top-3 left-3 right-3 sm:top-8 sm:left-8 sm:right-8 flex justify-between items-start gap-2 z-20">
         <div
-          className="min-w-0 px-2.5 py-2 sm:px-6 sm:py-3 bg-black/30 backdrop-blur-sm rounded"
-          style={{
-            fontFamily: '"Press Start 2P", cursive',
-            color: '#FFFFFF',
-            textShadow: '2px 2px 0px #000000, -2px -2px 0px #000000, 2px -2px 0px #000000, -2px 2px 0px #000000'
-          }}
+          className="min-w-0 px-2.5 py-2 sm:px-6 sm:py-3 game-hud backdrop-blur-sm rounded"
         >
           <div className="text-[9px] sm:text-sm mb-1 sm:mb-2">LEVEL {level.id}</div>
           <div className="text-sm sm:text-2xl break-words">{level.name}</div>
@@ -487,24 +482,14 @@ const Game: React.FC = () => {
         </div>
 
         <div
-          className="min-w-0 px-2.5 py-2 sm:px-6 sm:py-4 text-center bg-black/30 backdrop-blur-sm rounded"
-          style={{
-            fontFamily: '"Press Start 2P", cursive',
-            color: '#FFFFFF',
-            textShadow: '2px 2px 0px #000000, -2px -2px 0px #000000, 2px -2px 0px #000000, -2px 2px 0px #000000'
-          }}
+          className="min-w-0 px-2.5 py-2 sm:px-6 sm:py-4 text-center game-hud backdrop-blur-sm rounded"
         >
           <div className="text-[8px] sm:text-xs mb-1 sm:mb-2">MISSION:</div>
           <div className="text-[9px] sm:text-sm break-words">{level.mission}</div>
         </div>
 
         <div
-          className="min-w-0 px-2.5 py-2 sm:px-6 sm:py-3 text-right bg-black/30 backdrop-blur-sm rounded"
-          style={{
-            fontFamily: '"Press Start 2P", cursive',
-            color: '#FFFFFF',
-            textShadow: '2px 2px 0px #000000, -2px -2px 0px #000000, 2px -2px 0px #000000, -2px 2px 0px #000000'
-          }}
+          className="min-w-0 px-2.5 py-2 sm:px-6 sm:py-3 text-right game-hud backdrop-blur-sm rounded"
         >
           <div className="text-[8px] sm:text-xs mb-1 sm:mb-2">MISSING EVENTS</div>
           <div className="text-xs sm:text-lg">
@@ -636,13 +621,7 @@ const Game: React.FC = () => {
         />
       ) : (
         <div
-          className="absolute top-32 right-8 z-20 text-right bg-black/30 backdrop-blur-sm rounded px-4 py-2"
-          style={{
-            fontFamily: '"Press Start 2P", cursive',
-            color: '#FFFFFF',
-            fontSize: '12px',
-            textShadow: '2px 2px 0px #000000, -2px -2px 0px #000000, 2px -2px 0px #000000, -2px 2px 0px #000000'
-          }}
+          className="absolute top-32 right-8 z-20 text-right text-xs game-hud backdrop-blur-sm rounded px-4 py-2"
         >
           <motion.div
             animate={{ opacity: [1, 0.5, 1] }}

@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Dark chrome with a distinct accent for each page. */
+/* Night is the default. The bedroom sets the palette for the whole site. */
 :root {
   color-scheme: dark;
   --paper: #000000;              /* page background */
@@ -25,6 +25,24 @@
 [data-page='terminal'] { --accent: #ffe66d; }
 [data-page='about'] { --accent: #ff6b35; }
 [data-page='gadgets'] { --accent: #9b59b6; }
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --paper: #fff4e5;
+  --panel: #fffbf3ef;
+  --panel-strong: #fffbf3;
+  --ink: #351c13;
+  --accent: #943b0d;
+  --accent-dim: #78513c;
+  --glow-drop: none;
+  --glow-text: none;
+  --glow-text-strong: none;
+  --glow-box: 0 3px 12px #71300022;
+  --panel-shadow: 4px 4px 0 #71300020;
+  --scrim: #57331459;
+}
+
+[data-theme='light'][data-page='gadgets'] { --accent: #743468; }
 
 * {
   margin: 0;
@@ -61,6 +79,26 @@ body {
   image-rendering: -webkit-crisp-edges;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+.game-hud {
+  font-family: 'Press Start 2P', cursive;
+  background: #0000004d;
+  color: var(--ink);
+  text-shadow: 2px 2px #000, -2px -2px #000, 2px -2px #000, -2px 2px #000;
+}
+
+[data-theme='light'] .game-hud {
+  background: var(--panel);
+  text-shadow: none;
+}
+
+.gb-controls button {
+  box-shadow: 0 0 8px var(--accent);
+}
+
+[data-theme='light'] .gb-controls button {
+  box-shadow: 0 2px 6px #53260e45;
 }
 
 /* On-screen game controls: kill iOS Safari long-press selection / callout

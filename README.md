@@ -1,6 +1,6 @@
 # Carl Liu’s Night City
 
-A walkable Three.js apartment overlooking Hong Kong's Victoria Harbour and a personal 8-bit game built with React, TypeScript and Vite.
+A walkable Three.js apartment overlooking Night City and a personal 8-bit game built with React, TypeScript and Vite.
 
 ![The arcade cabinet, timeline and Gadgets print beside a rainy window](docs/room.webp)
 
@@ -18,21 +18,29 @@ The room runs locally without an API key or external 3D models. The terminal and
 | Action | Desktop | Touch |
 | --- | --- | --- |
 | Move | W A S D | Left joystick |
-| Look around | Drag or use arrow keys | Swipe |
-| Jump to a room | Open Menu and select a room | Tap Menu and select a room |
+| Look around | Click an empty part of the room or **Click to look around**, then move the mouse. Arrow keys also work. | Drag |
+| Release the mouse | Esc | — |
+| Sleep | Approach the bed and press E, or click the bed | Tap the bed or the Sleep button |
+| Jump to a room | Press M or open Menu and select a room | Tap Menu and select a room |
 | Zoom in on the timeline, Gadgets, computer or arcade | Click or aim and press E | Tap |
 | Play or pause the piano | Click the piano or press E nearby | Tap the piano |
 | Zoom out to the previous position | Esc or Zoom out | Zoom out |
 | Return to the starting view | R or Reset view | Reset icon |
 | Exit the arcade | Esc or Exit arcade | Home button |
 
-The illustrated timeline combines work and education. The adjacent Gadgets print opens the collection. Turn left from the starting view and interact with either monitor, the keyboard or the open-frame PC to open Terminal. The menu also links to those pages and the game. If WebGL 2 is unavailable, the site offers the same destinations over a still skyline. The site uses a dark theme, starts with rain audio muted and honors reduced motion preferences.
+The illustrated timeline combines work and education. The adjacent Gadgets print opens the collection. Turn left from the starting view and interact with either monitor, the keyboard or the open-frame PC to open Terminal. The menu also links to those pages and the game. If WebGL 2 is unavailable, the site offers the same destinations over a still skyline. The first visit starts at night with audio muted. Reduced motion skips the sleep transition.
+
+Mouse look hides the header, footer and music controls. Press **Esc** to bring them back or **M** to open the menu. On touchscreens the controls return when you lift your finger.
 
 ![The workstation with a compact keyboard and open-frame ITX build](docs/desktop.webp)
 
-The [kitchen entrance](docs/kitchen-entrance.webp) is beside the piano under the Hong Kong sign. Walk through it to reach the [sushi and whiskey island](docs/kitchen.webp). The [bedroom](docs/bedroom.webp) and [bathroom](docs/bathroom.webp) flank the door marked 042. The living room looks out over the neon skyline of Hong Kong, while the bedroom faces a lantern-lit mountain village.
+The [front door marked 042](docs/entrance.webp) is on the wall beside the desk. The [bedroom](docs/bedroom.webp) and [bathroom](docs/bathroom.webp) are along the back wall. The [kitchen entrance](docs/kitchen-entrance.webp) is beside the piano under the Night City sign. Walk through it to reach the [sushi and whiskey island](docs/kitchen.webp). The lounge and bedroom face different parts of one continuous city panorama.
 
-Choose **Menu → Piano** or walk over to the keys to play [After Hours](src/assets/audio/after-hours.m4a), an original stereo synth-pop track at 96 BPM. Its two-minute loop loads on the first play. The illuminated strip follows the beat. Use the player at the top of the screen to pause or resume anywhere in the apartment. Opening the arcade pauses the music.
+Choose **Menu → Bedroom** or walk through the bedroom door. Interact with the bed and choose **Sleep until morning** for [sunlit streets](docs/bedroom-morning.webp), amber lighting and light controls. Return to bed and choose **Wake up at night** to bring back the neon and rain. The browser remembers your choice.
+
+![The lounge overlooking Night City in the morning](docs/room-morning.webp)
+
+The sound icon plays rain and [Cyberpunk 2077](public/music/cyberpunk2077.mp3) together. Choose **Menu → Piano** or walk over to the keys and interact to switch to [Drive](public/music/drive.mp3). This turns off both background sounds. The player at the top pauses or resumes Drive. Use the sound icon again to switch back to rain and Cyberpunk 2077. The tracks load on first play. Opening the arcade pauses the room audio.
 
 ## Inside the arcade
 
@@ -44,10 +52,10 @@ The cabinet launches the original game at `/game`. Use the left and right arrows
 
 - [Home.tsx](src/pages/Home.tsx) connects the navigation, controls and arcade to React.
 - [timeline.ts](src/data/timeline.ts) supplies the dates and content for both the wall print and its [close-up](docs/timeline.webp).
-- [controller.ts](src/room/controller.ts) handles camera movement, collisions and hit testing.
+- [controller.ts](src/room/controller.ts) handles camera movement, collisions and hit testing. [Mouse look](src/room/mouseLook.ts) uses browser pointer lock. When capture is unavailable, the arrow keys still work.
 - [desktop.ts](src/room/desktop.ts) models the [60-key keyboard](docs/keyboard.webp), coiled cable, mouse and [ITX build with an RTX 5080](docs/itx.webp).
 - [apartment.ts](src/room/apartment.ts) lays out the rooms, doorways, collision boundaries and camera shortcuts. The [kitchen](src/room/kitchen.ts) and [bedroom and bathroom](src/room/suites.ts) have separate furnishing models.
-- [scene.ts](src/room/scene.ts), [furniture.ts](src/room/furniture.ts) and [arcade.ts](src/room/arcade.ts) build the room and objects.
+- [scene.ts](src/room/scene.ts), [furniture.ts](src/room/furniture.ts) and [arcade.ts](src/room/arcade.ts) build the room and objects. [Lighting](src/room/lighting.ts) controls sunlight, shadows, lamps and the artwork palette.
 - [Room artwork](docs/room-art.md) documents the textures, their sources and the generation prompts.
 
 Run `npm run typecheck`, `npm run lint` and `npm run build` before shipping. Use `npm run preview` to inspect the production build.

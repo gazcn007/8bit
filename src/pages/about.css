@@ -267,3 +267,26 @@
     font-size: 1em;
   }
 }
+
+[data-theme='light'] .about-view {
+  --ink: #321c13;
+  --salmon: #a73e0b;
+  --mint: #11675d;
+  background: #ffdfad85;
+  color: var(--ink);
+}
+[data-theme='light'] .about-print {
+  background: var(--panel-strong);
+  outline-color: #763613;
+  box-shadow: 0 10px 50px #70340e45;
+}
+[data-theme='light'] .about-print header {
+  background: #ff9857;
+}
+[data-theme='light'] .about-history li::before {
+  box-shadow: 0 0 0 0.35cqw var(--panel-strong);
+}
+[data-theme='light'] .about-role span,
+[data-theme='light'] .about-detail {
+  color: #735042;
+}

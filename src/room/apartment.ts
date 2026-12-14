@@ -5,8 +5,15 @@ import { bathroom, bedroom } from './suites';
 
 const kitchenCenter = 6.23;
 const kitchenWall = 10.28;
+export const entry = { x: -4.4, z: 5.23, width: 2.53, plantOffset: 1.51 };
 
 // Footprints in world space (centre x, centre z, width, depth).
+const bed = [1.87, 11.34, 2.43, 2.91] as const;
+export const bedBounds = new T.Box3().setFromCenterAndSize(
+  new T.Vector3(bed[0], 0.48, bed[1]),
+  new T.Vector3(bed[2], 0.96, bed[3])
+);
+
 export const fixtures = [
   [4.48, 1.24, 0.19, 8.56],
   [4.48, 9.96, 0.19, 6.04],
@@ -14,14 +21,15 @@ export const fixtures = [
   [kitchenWall - 3.02, kitchenCenter - 1, 0.46, 0.46],
   [kitchenWall - 3.02, kitchenCenter + 1, 0.46, 0.46],
   [kitchenWall - 0.39, kitchenCenter, 0.88, 4.6],
-  [0, 7.795, 4.6, 0.41],
-  [1.5, 7.448, 0.54, 0.52],
+  [entry.x + 0.145, entry.z, 0.29, entry.width],
+  [entry.x + 0.392, entry.z - entry.plantOffset, 0.52, 0.54],
+  [0, 7.87, 4.6, 0.26],
   [0.57, 8.178, 2.27, 0.39],
   [-0.17, 9.51, 0.39, 0.42],
   [-4.11, 7.92, 0.62, 0.16],
   [4.11, 7.92, 0.62, 0.16],
   [-0.65, 10.4, 0.16, 4.8],
-  [1.87, 11.34, 2.43, 2.91],
+  bed,
   [1.87, 12.3, 4.52, 0.98],
   [-2.52, 12.01, 2.54, 1.32],
   [-1.14, 9.96, 0.99, 2.03],
@@ -69,7 +77,7 @@ function portal(p: T.Group, label: string, halo: T.Texture) {
   box(p, 0x100e20, 0, 0.012, 0, 1.52, 0.023, 0.245);
   box(p, black, 0, 2.686, 0, 1.6, 0.139, 0.271);
   box(p, lit(0x84deed), 0, 2.621, -0.105, 1.43, 0.016, 0.053);
-  glow(p, halo, 0x45aeff, 0, 2.619, -0.173, 1.82, 0.27, 0.48);
+  glow(p, halo, 0x45aeff, 0, 2.619, -0.173, 1.82, 0.27, 0.48, 'wall');
   const sign = paint(512, 92, (c) => {
     c.fillStyle = '#100e20';
     c.fillRect(0, 0, 512, 92);

@@ -14,23 +14,18 @@
   --aqua: #84fbf5;
   --line: rgb(231 222 255 / 0.25);
 }
-.room canvas,
-.room-shade {
+.room canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   touch-action: none;
-}
-.room canvas {
   outline: none;
-  cursor: grab;
+  cursor: crosshair;
 }
-.room-shade {
-  pointer-events: none;
-  background:
-    linear-gradient(180deg, rgba(5, 4, 14, 0.8), transparent 19%, transparent 79%, rgba(5, 4, 14, 0.87)),
-    radial-gradient(ellipse 70% 75%, transparent 45%, rgb(4 2 18 / 0.35));
+/* Leave only the reticle and nearby actions while the mouse is captured. */
+.room-looking :is(.room-header, .room-track, .room-footer > :not(.room-stick)) {
+  display: none;
 }
 .room-header,
 .room-footer {
@@ -53,7 +48,7 @@
     400 18px/1.2 'Press Start 2P',
     monospace;
   text-transform: uppercase;
-  text-shadow: 0 2px 6px #090619;
+  text-shadow: 0 1px 2px #090619, 0 2px 6px #090619;
 }
 .room-header h1 svg,
 .room-loading svg {
@@ -75,7 +70,7 @@
 .room-actions button,
 .room-instructions,
 .room-footer span,
-.room-footer button,
+.room-footer > button,
 .room-exit,
 .room-prompt {
   display: flex;
@@ -133,6 +128,9 @@
   background: white;
   box-shadow: 0 1px 5px #0c0229;
 }
+.room-aim.looking {
+  display: block;
+}
 .room-aim.active {
   background: var(--aqua);
   outline: 1px solid white;
@@ -144,7 +142,7 @@
   padding-right: 16px;
   background: #0e0b20ec;
 }
-.room-prompt.touch-piano {
+.room-prompt.interactive {
   pointer-events: auto;
   padding: 0 16px;
 }
@@ -178,7 +176,7 @@
   bottom: calc(var(--margin) * 0.85 + env(safe-area-inset-bottom));
   font-size: 14px;
   color: #f8f6ff;
-  text-shadow: 0 1px 3px #050512;
+  text-shadow: 0 1px 2px #050512, 0 1px 5px #050512;
 }
 .room-footer .room-location {
   text-transform: uppercase;
@@ -229,7 +227,16 @@
   border-bottom-width: 2px;
   border-radius: 5px;
 }
-.room-footer button {
+.room-instructions .room-look {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  color: inherit;
+  padding: 0;
+  box-shadow: none;
+}
+.room-footer > button {
   height: 42px;
 }
 .room-footer button:hover {
@@ -364,14 +371,14 @@
 .room-unavailable {
   background:
     linear-gradient(#090414aa, #050411d6),
-    url('../assets/room/hong-kong-neon.webp') center/cover;
+    url('../assets/room/night-city-night.webp') center/cover;
 }
 @media (max-width: 930px) {
   .room-footer .room-location,
-  .room-footer button span {
+  .room-footer > button span {
     display: none;
   }
-  .room-footer button {
+  .room-footer > button {
     margin-left: auto;
     width: 44px;
     justify-content: center;
@@ -430,10 +437,10 @@
 @media (pointer: coarse) {
   .room-aim,
   .room-footer .room-location,
-  .room-footer button span {
+  .room-footer > button span {
     display: none;
   }
-  .room-footer button {
+  .room-footer > button {
     width: 48px;
     height: 48px;
     border: 1px solid var(--line);
@@ -552,4 +559,133 @@
   to {
     opacity: 1;
   }
+}
+
+.room-sleep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #05030b;
+  opacity: 0;
+  transition: opacity 0.75s ease-out 0.12s;
+}
+.room-sleep.asleep {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.34s ease-in;
+}
+
+[data-theme='light'] :is(.room, .room-arcade) {
+  --aqua: #993707;
+  --line: #77370742;
+  color: var(--ink);
+  background-color: var(--paper);
+}
+[data-theme='light'] :is(.room-header h1, .room-location, .room-header h1 small) {
+  color: #fff4de;
+  text-shadow: 0 1px 2px #371b0d, 0 1px 5px #371b0d;
+}
+[data-theme='light'] .room-footer {
+  color: var(--ink);
+  text-shadow: none;
+}
+[data-theme='light'] .room-location svg {
+  color: #ffdb8e;
+  filter: drop-shadow(0 1px 2px #371b0d);
+}
+[data-theme='light'] .room-places h3,
+[data-theme='light'] .room-panel.fallback p {
+  color: #66301a;
+}
+[data-theme='light'] :is(.room-header h1, .room-loading) svg {
+  color: #ff873e;
+  filter: drop-shadow(0 1px 3px #371b0d);
+}
+[data-theme='light']
+  :is(
+    .room-actions button,
+    .room-track,
+    .room-footer > button,
+    .room-instructions,
+    .room-stick,
+    .room-exit,
+    .room-prompt,
+    .room-back
+  ) {
+  background: #fff8ebed;
+  color: var(--ink);
+  border-color: var(--line);
+  box-shadow: 0 2px 12px #692f0617;
+}
+[data-theme='light'] .room-track,
+[data-theme='light'] .room-prompt {
+  color: var(--aqua);
+  border-color: currentColor;
+}
+[data-theme='light'] .room-footer > button {
+  padding: 0 12px;
+  border-radius: 12px;
+}
+[data-theme='light']
+  :is(.room-actions button, .room-footer > button, .room-prompt, .room-exit, .room-back):hover {
+  color: #8d3007;
+  background: #ffe0b7;
+  border-color: currentColor;
+}
+[data-theme='light'] :is(.room, .room-back, .room-exit) kbd,
+[data-theme='light'] .room-stick i {
+  border-color: #84380870;
+  background: #f7d7af;
+}
+[data-theme='light'] .room-panel {
+  background: var(--panel-strong);
+  color: var(--ink);
+  box-shadow: 0 18px 80px #7130004a;
+}
+[data-theme='light'] .room-panel::backdrop {
+  background: #ffcd9340;
+}
+[data-theme='light'] .room-places button {
+  background: #ffe8ce;
+}
+[data-theme='light'] .room-display {
+  box-shadow:
+    0 0 0 2px #994620,
+    0 0 0 7px #ffd5a2,
+    0 0 24px #ff994eb0;
+}
+[data-theme='light'] .room-unavailable {
+  background:
+    linear-gradient(#ffdab25e, #fff1d99c),
+    url('../assets/room/night-city-morning.webp') center/cover;
+}
+@media (max-width: 960px) {
+  [data-theme='light'] .room-section-about {
+    background: #fff0dbce;
+  }
+}
+@media (pointer: coarse), (max-width: 720px) {
+  [data-theme='light'] .room-instructions {
+    padding: 7px 8px;
+    white-space: normal;
+    text-align: center;
+    width: max-content;
+    max-width: 48vw;
+  }
+}
+
+.room-capture-error {
+  pointer-events: none;
+  position: absolute;
+  top: calc(116px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  text-align: center;
+  background: var(--panel-strong);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 16px;
 }

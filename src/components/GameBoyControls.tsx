@@ -11,8 +11,6 @@ interface GameBoyControlsProps {
   onHome: () => void;
 }
 
-const NEON = '#00FF41';
-
 // On-screen Game Boy style controls for touch devices:
 // a directional pad on the left and A/B action buttons on the right.
 const GameBoyControls: React.FC<GameBoyControlsProps> = ({
@@ -60,7 +58,7 @@ const GameBoyControls: React.FC<GameBoyControlsProps> = ({
   });
 
   const dpadCell =
-    'flex items-center justify-center bg-black/80 border-2 border-[#00FF41] text-[#00FF41] backdrop-blur-sm';
+    'flex items-center justify-center bg-[var(--panel)] border-2 border-[var(--accent)] text-[var(--accent)] backdrop-blur-sm';
 
   return (
     <div
@@ -75,7 +73,6 @@ const GameBoyControls: React.FC<GameBoyControlsProps> = ({
             aria-label="Jump"
             whileTap={{ scale: 0.88 }}
             className={`${dpadCell} col-start-2 row-start-1 rounded-t-lg`}
-            style={{ boxShadow: `0 0 8px ${NEON}` }}
             {...tapHandlers(onJump)}
           >
             <ChevronUp size={28} strokeWidth={3} />
@@ -85,22 +82,20 @@ const GameBoyControls: React.FC<GameBoyControlsProps> = ({
             aria-label="Move left"
             whileTap={{ scale: 0.88 }}
             className={`${dpadCell} col-start-1 row-start-2 rounded-l-lg`}
-            style={{ boxShadow: `0 0 8px ${NEON}` }}
             {...holdHandlers(onLeftStart, onLeftEnd)}
           >
             <ChevronLeft size={28} strokeWidth={3} />
           </motion.button>
 
           {/* Center hub */}
-          <div className="col-start-2 row-start-2 flex items-center justify-center bg-black/80 border-2 border-[#00FF41]/40 backdrop-blur-sm">
-            <div className="w-3 h-3 rounded-full" style={{ backgroundColor: NEON, opacity: 0.5 }} />
+          <div className="col-start-2 row-start-2 flex items-center justify-center bg-[var(--panel)] border-2 border-[var(--accent-dim)] backdrop-blur-sm">
+            <div className="w-3 h-3 rounded-full bg-[var(--accent)] opacity-50" />
           </div>
 
           <motion.button
             aria-label="Move right"
             whileTap={{ scale: 0.88 }}
             className={`${dpadCell} col-start-3 row-start-2 rounded-r-lg`}
-            style={{ boxShadow: `0 0 8px ${NEON}` }}
             {...holdHandlers(onRightStart, onRightEnd)}
           >
             <ChevronRight size={28} strokeWidth={3} />
@@ -126,8 +121,7 @@ const GameBoyControls: React.FC<GameBoyControlsProps> = ({
           whileTap={{ scale: 0.88 }}
           onClick={onHome}
           onContextMenu={(e) => e.preventDefault()}
-          className="flex items-center justify-center w-16 h-16 rounded-full bg-black/80 border-4 border-[#00FF41] text-[#00FF41] backdrop-blur-sm"
-          style={{ boxShadow: `0 0 10px ${NEON}` }}
+          className="flex items-center justify-center w-16 h-16 rounded-full bg-[var(--panel)] border-4 border-[var(--accent)] text-[var(--accent)] backdrop-blur-sm"
         >
           <HomeIcon size={26} strokeWidth={2.5} />
         </motion.button>
@@ -135,8 +129,7 @@ const GameBoyControls: React.FC<GameBoyControlsProps> = ({
         <motion.button
           aria-label="Jump"
           whileTap={{ scale: 0.88 }}
-          className="flex items-center justify-center w-16 h-16 mb-6 rounded-full bg-black/80 border-4 border-[#00FF41] text-[#00FF41] backdrop-blur-sm"
-          style={{ boxShadow: `0 0 10px ${NEON}` }}
+          className="flex items-center justify-center w-16 h-16 mb-6 rounded-full bg-[var(--panel)] border-4 border-[var(--accent)] text-[var(--accent)] backdrop-blur-sm"
           {...tapHandlers(onJump)}
         >
           <ArrowBigUp size={32} strokeWidth={2.5} />

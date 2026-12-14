@@ -1,10 +1,12 @@
 import { timeline } from '../data/timeline';
 import * as T from 'three';
-import harbourView from '../assets/room/hong-kong-neon.webp';
-import villageView from '../assets/room/mountain-neon.webp';
+import nightView from '../assets/room/night-city-night.webp';
+import morningView from '../assets/room/night-city-morning.webp';
+import sideNightView from '../assets/room/night-city-side-night.webp';
+import sideMorningView from '../assets/room/night-city-side-morning.webp';
 import player from '../assets/characters/walking.gif';
 import block from '../assets/items/mario-block.gif';
-import { paint, randomSequence } from './model';
+import { paint, randomSequence, ThemedTexture } from './model';
 
 async function loadImage(src: string) {
   const img = new Image();
@@ -13,19 +15,24 @@ async function loadImage(src: string) {
   return img;
 }
 
+async function loadCity(view: string, side: string) {
+  const [front, back] = await Promise.all([loadImage(view), loadImage(side)]);
+  return { front, back };
+}
+
 export async function loadArt() {
-  const [city, village, prints, levels, sprite, question] = await Promise.all([
-    loadImage(harbourView),
-    loadImage(villageView),
+  const [night, morning, prints, arcadeBackground, sprite, question] = await Promise.all([
+    loadCity(nightView, sideNightView),
+    loadCity(morningView, sideMorningView),
     loadImage('/room/triptych.webp'),
-    Promise.all(['one', 'two', 'three', 'four'].map((n) => loadImage(`/room/level-${n}.webp`))),
+    loadImage('/room/level-one.webp'),
     loadImage(player),
     loadImage(block),
     document.fonts.load('500 36px "Space Grotesk"'),
     document.fonts.load('900 96px "Barlow Condensed"'),
     document.fonts.load('16px "Press Start 2P"'),
   ]);
-  return { city, village, prints, levels, sprite, question };
+  return { night, morning, prints, arcadeBackground, sprite, question };
 }
 
 export type Art = Awaited<ReturnType<typeof loadArt>>;
@@ -33,15 +40,15 @@ export type Art = Awaited<ReturnType<typeof loadArt>>;
 // The two panels occupy the space of the original three prints. The timeline
 // uses the same artwork, dates and roles as the responsive reading view.
 export function timelinePoster(art: Art) {
-  return paint(1624, 1200, (c) => {
-    const paper = '#fff1dc',
+  return new ThemedTexture(1624, 1200, (c, day) => {
+    const text = day ? '#321c13' : '#fff1dc',
       navy = '#111027',
-      salmon = '#ff795e',
-      mint = '#51e3cc';
+      salmon = day ? '#a73e0b' : '#ff795e',
+      mint = day ? '#11675d' : '#51e3cc';
     const w = art.prints.width / 3;
-    c.fillStyle = navy;
+    c.fillStyle = day ? '#fffbf3' : navy;
     c.fillRect(0, 0, 1624, 1200);
-    c.fillStyle = '#ff674f';
+    c.fillStyle = day ? '#ff9857' : '#ff674f';
     c.fillRect(0, 0, 552, 1200);
     c.drawImage(art.prints, 0, 0, w - 2, art.prints.height, 0, 0, 552, 973);
     c.fillStyle = navy;
@@ -69,12 +76,12 @@ export function timelinePoster(art: Art) {
       c.fill();
     };
     c.font = '900 92px "Barlow Condensed"';
-    c.fillStyle = paper;
+    c.fillStyle = text;
     c.fillText('CARL LIU', 602, 110);
     marker(1167, 80);
-    label('Work', 1196, 89, paper);
+    label('Work', 1196, 89, text);
     marker(1360, 80, true);
-    label('Education', 1389, 89, paper);
+    label('Education', 1389, 89, text);
     c.fillStyle = salmon;
     c.fillRect(602, 143, 968, 6);
     const step = 850 / Math.max(1, timeline.length - 1);
@@ -83,10 +90,10 @@ export function timelinePoster(art: Art) {
       const y = 232 + step * i;
       marker(627, y, entry.education);
       c.font = '900 80px "Barlow Condensed"';
-      c.fillStyle = paper;
+      c.fillStyle = text;
       c.fillText(entry.company.toUpperCase(), 685, y + 26);
       c.font = '500 36px "Space Grotesk"';
-      c.fillStyle = '#d8cfe5';
+      c.fillStyle = day ? '#735042' : '#d8cfe5';
       c.fillText(entry.role, 686, y + 78);
       c.textAlign = 'right';
       label(entry.date, 1570, y + 19, entry.education ? mint : salmon);
@@ -96,18 +103,18 @@ export function timelinePoster(art: Art) {
 }
 
 export function gadgetPoster(art: Art) {
-  return paint(600, 960, (c) => {
+  return new ThemedTexture(600, 960, (c, day) => {
     const width = art.prints.width / 3;
-    c.fillStyle = '#110e22';
+    c.fillStyle = day ? '#fff4e5' : '#110e22';
     c.fillRect(0, 0, 600, 960);
     c.drawImage(art.prints, width + 3, 0, width - 6, art.prints.height, 0, 0, 600, 758);
-    c.fillStyle = '#37ead6';
+    c.fillStyle = day ? '#11675d' : '#37ead6';
     c.fillRect(0, 751, 600, 7);
     c.font = '900 128px "Barlow Condensed"';
-    c.fillStyle = '#fff6ea';
+    c.fillStyle = day ? '#321c13' : '#fff6ea';
     c.fillText('GADGETS', 20, 879, 551);
     c.font = 'bold 22px monospace';
-    c.fillStyle = '#37ead6';
+    c.fillStyle = day ? '#11675d' : '#37ead6';
     c.fillText('02   /   MUSIC + TECH', 26, 931);
     for (let j = 0; j < 27; j++) c.fillRect(461 + j * 4.2, 912, j % 3 === 0 ? 4 : 2, 20);
     const shade = c.createLinearGradient(0, 0, 140, 960);
@@ -120,20 +127,20 @@ export function gadgetPoster(art: Art) {
 }
 
 export function marquee() {
-  return paint(1024, 252, (c) => {
-    c.fillStyle = '#260632';
+  return new ThemedTexture(1024, 252, (c, day) => {
+    c.fillStyle = day ? '#572516' : '#260632';
     c.fillRect(0, 0, 1024, 252);
     c.transform(1, 0, -0.19, 1, 26, 0);
     c.textAlign = 'center';
     c.font = '900 250px "Barlow Condensed"';
-    c.shadowColor = '#ff1177';
+    c.shadowColor = day ? '#ff860e' : '#ff1177';
     c.shadowBlur = 32;
     for (const side of [0, 1]) {
-      c.fillStyle = '#ff2386';
+      c.fillStyle = day ? '#ff982c' : '#ff2386';
       for (let i = 0; i < 4; i++) c.fillRect(side ? 866 : 4, 53 + i * 38, 154, 19);
     }
     c.lineWidth = 12;
-    c.strokeStyle = '#ff1183';
+    c.strokeStyle = day ? '#ff8824' : '#ff1183';
     c.strokeText('ARCADE', 506, 217, 710);
     c.fillStyle = '#fff1ed';
     c.fillText('ARCADE', 512, 202, 710);
@@ -150,7 +157,7 @@ export function preview(art: Art) {
   shade.addColorStop(0.86, '#21004e49');
   shade.addColorStop(1, '#120424bf');
   function redraw(t: number) {
-    c.drawImage(art.levels[0], -28, 0, 1260, 394);
+    c.drawImage(art.arcadeBackground, -28, 0, 1260, 394);
     c.drawImage(art.question, 319, 168, 52, 52);
     c.drawImage(art.sprite, 134, 141 - Math.max(0, Math.sin(t * 2.7)) * 67, 200, 200);
     c.fillStyle = '#190f38';

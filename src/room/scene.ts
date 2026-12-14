@@ -1,4 +1,4 @@
-import { apartment } from './apartment';
+import { apartment, entry } from './apartment';
 import * as T from 'three';
 import { arcade } from './arcade';
 import { desk, keyboard, plant, sofa, soundSystem } from './furniture';
@@ -19,7 +19,9 @@ import {
   pink,
   plane,
   steel,
+  ThemedTexture,
 } from './model';
+import { lighting } from './lighting';
 import { floor, windowPanes } from './surfaces';
 import { grain, gadgetPoster, timelinePoster, type Art } from './textures';
 
@@ -50,14 +52,17 @@ function walls(scene: T.Scene, texture: T.Texture, halo: T.Texture) {
   const material = new T.MeshPhongMaterial({ map: texture, color: 0x69627d, specular: 0x171224, shininess: 19 });
   const side = group(scene, gallery.x, 0, gallery.z, gallery.yaw);
   const left = group(scene, -4.4, 0, 5.3, Math.PI / 2);
+  const partition = group(scene, 2.25, 0, 7.84, Math.PI);
   // Local +Z points into the room for every section of wall.
   for (const [p, span] of [
     [left, 8.1],
     [group(scene, -4.4, 0, 7.92, Math.PI / 2), 2.62],
+    [partition, 4.5],
     [side, 4],
     [group(scene, 4.4, 0, -0.92, -Math.PI / 2), 6.22],
   ] as const) {
-    box(p, black, span / 2, 1.83, -0.122, span + 0.03, 3.72, 0.15);
+    // The shared wall between the bedroom and bathroom doors already has a backing.
+    if (p !== partition) box(p, black, span / 2, 1.83, -0.122, span + 0.03, 3.72, 0.15);
     const n = Math.round(span / 1.33);
     for (let i = 0; i < n; i++) {
       const x = ((i + 0.5) * span) / n;
@@ -154,16 +159,15 @@ function prints(wall: T.Group, art: Art, halo: T.Texture) {
   return targets;
 }
 
-function entrance(scene: T.Scene, halo: T.Texture, art: Art) {
-  const rear = group(scene, 0, 0, 7.84, Math.PI);
-  const photos = group(scene, -4.4, 0, 5.23, Math.PI / 2);
-  box(rear, 0x211d31, 0, 1.399, 0.104, 2.53, 2.81, 0.202);
+function entrance(scene: T.Scene, halo: T.Texture) {
+  const door = group(scene, entry.x, 0, entry.z, Math.PI / 2);
+  box(door, 0x211d31, 0, 1.399, 0.104, entry.width, 2.81, 0.202);
   for (const s of [-1, 1]) {
-    box(rear, steel, s * 0.512, 1.281, 0.207, 1.01, 2.53, 0.06);
-    box(rear, black, s * 0.551, 0.826, 0.239, 0.815, 1.24, 0.04);
-    box(rear, 0x32283b, s * 0.551, 0.825, 0.257, 0.759, 1.147, 0.041);
-    box(rear, lit(cyan), s * 1.099, 1.298, 0.215, 0.026, 2.52, 0.021);
-    for (let j = 0; j < 5; j++) box(rear, 0x151328, s * 0.54, 0.425 + j * 0.057, 0.279, 0.505, 0.029, 0.023);
+    box(door, steel, s * 0.512, 1.281, 0.207, 1.01, 2.53, 0.06);
+    box(door, black, s * 0.551, 0.826, 0.239, 0.815, 1.24, 0.04);
+    box(door, 0x32283b, s * 0.551, 0.825, 0.257, 0.759, 1.147, 0.041);
+    box(door, lit(cyan), s * 1.099, 1.298, 0.215, 0.026, 2.52, 0.021);
+    for (let j = 0; j < 5; j++) box(door, 0x151328, s * 0.54, 0.425 + j * 0.057, 0.279, 0.505, 0.029, 0.023);
   }
   const unit = paint(512, 192, (c) => {
     c.fillStyle = '#ffbb90';
@@ -172,43 +176,31 @@ function entrance(scene: T.Scene, halo: T.Texture, art: Art) {
   });
   const num = ink(unit);
   num.transparent = true;
-  plane(rear, num, 0, 2, 0.271, 1.764, 0.662);
-  box(rear, black, -1.549, 1.32, 0.109, 0.286, 0.531, 0.135);
-  box(rear, lit(0x45f9ee), -1.549, 1.444, 0.18, 0.219, 0.122, 0.016);
-  box(rear, lit(0xff3977), 0, 2.717, 0.215, 1.853, 0.056, 0.018);
-  glow(rear, halo, pink, 0, 2.717, 0.26, 3.5, 0.91, 0.63);
-  light(rear, 0xfe225d, 4.02, 4.1, 0, 2.58, 0.89);
-  plant(rear, 1.51, 0.01, 0.392, 0.95, halo);
-  const captions = ['1994  /  BEIJING', '2008  /  MONTREAL', '2017  /  PACIFIC NORTHWEST', '2025  /  STANFORD'];
-  for (const [i, background] of art.levels.entries()) {
-    const x = 0,
-      y = 2.69 - i * 0.64;
-    const print = paint(896, 310, (c) => {
-      c.fillStyle = '#fff3db';
-      c.fillRect(0, 0, 896, 310);
-      c.drawImage(background, 15, 14, 866, 243);
-      c.fillStyle = '#160d30';
-      c.font = 'bold 23px monospace';
-      c.fillText(captions[i], 20, 293);
-    });
-    box(photos, black, x, y, 0.048, 1.56, 0.57, 0.082);
-    plane(photos, ink(print, 0xc4a2d7), x, y, 0.091, 1.5, 0.513);
-  }
+  plane(door, num, 0, 2, 0.271, 1.764, 0.662);
+  box(door, black, -1.549, 1.32, 0.109, 0.286, 0.531, 0.135);
+  box(door, lit(0x45f9ee), -1.549, 1.444, 0.18, 0.219, 0.122, 0.016);
+  box(door, lit(0xff3977), 0, 2.717, 0.215, 1.853, 0.056, 0.018);
+  glow(door, halo, pink, 0, 2.717, 0.26, 3.5, 0.91, 0.63, 'wall');
+  light(door, 0xfe225d, 4.02, 4.1, 0, 2.58, 0.89);
+  plant(door, entry.plantOffset, 0.01, 0.392, 0.95, halo);
+}
+
+function pianoWall(scene: T.Scene, halo: T.Texture) {
   const right = group(scene, 4.4, 0, 2.52, -Math.PI / 2);
   for (const x of [-1.984, 1.984]) {
     for (let i = 0; i < 3; i++) cylinder(right, steel, x + 0.133 * i, 1.839, 0.101, 0.059, 3.606);
     for (let i = 0; i < 6; i++) box(right, black, x + 0.133, 0.245 + i * 0.563, 0.156, 0.476, 0.079, 0.149);
   }
-  const sign = paint(1024, 512, (c) => {
+  const sign = new ThemedTexture(1024, 512, (c, day) => {
     c.textAlign = 'center';
-    c.shadowBlur = 43;
-    c.shadowColor = '#117cff';
-    c.strokeStyle = '#67fcff';
+    c.shadowBlur = day ? 12 : 43;
+    c.shadowColor = day ? '#b3420d' : '#117cff';
+    c.strokeStyle = day ? '#ffe4a8' : '#67fcff';
     c.lineWidth = 7;
     c.font = '900 195px "Barlow Condensed"';
-    c.strokeText('HONG KONG', 512, 252);
-    c.fillStyle = '#ff64a6';
-    c.shadowColor = '#fe0d73';
+    c.strokeText('NIGHT CITY', 512, 252);
+    c.fillStyle = day ? '#ffb161' : '#ff64a6';
+    c.shadowColor = day ? '#ff851a' : '#fe0d73';
     c.font = '62px "Press Start 2P"';
     c.fillText('AFTER HOURS', 512, 384);
   });
@@ -219,24 +211,21 @@ function entrance(scene: T.Scene, halo: T.Texture, art: Art) {
   return keyboard(right, halo);
 }
 
-export function buildScene(art: Art, canReflect: boolean) {
+export function buildScene(art: Art, floatTargets: boolean) {
   const scene = new T.Scene();
   const halo = haloTexture();
   const surface = grain();
   scene.background = new T.Color(0x100a1f);
-  scene.add(new T.HemisphereLight(0xafa3ff, 0x864f99, 0.72));
-  const rim = new T.DirectionalLight(0x699fff, 1.05);
-  rim.position.set(1.7, 3.6, 1.52);
-  scene.add(rim);
-  const mirror = floor(scene, surface, canReflect);
-  const glass = windowPanes(scene, art.city, art.village);
+  const tiles = floor(scene, surface, floatTargets);
+  const glass = windowPanes(scene, art);
   windowFrame(scene, halo);
   const { side, computer } = walls(scene, surface, halo);
   const targets = prints(side, art, halo);
   const terminal = target('terminal', computer.monitors, 1.45);
   terminal.highlight = computer.highlight;
   targets.push(terminal, { ...terminal, face: computer.keys }, { ...terminal, face: computer.tower });
-  const piano = entrance(scene, halo, art);
+  entrance(scene, halo);
+  const piano = pianoWall(scene, halo);
   sofa(scene, halo);
   const game = arcade(scene, art, halo);
   const hit = box(
@@ -254,20 +243,29 @@ export function buildScene(art: Art, canReflect: boolean) {
   machine.highlight = (active) => game.marqueeLight.color.setScalar(active ? 1.55 : 1);
   machine.center.y = machine.approach.y = 1.63;
   targets.push(machine);
-  batch(scene);
+  const loungeTrim = batch(scene);
   const fixtures = apartment(scene, halo);
-  batch(fixtures);
+  const apartmentTrim = batch(fixtures);
+  const lights = lighting(scene);
 
   return {
     scene,
     targets: [...targets, piano],
     piano,
+    setDaylight(day: boolean) {
+      loungeTrim(day);
+      apartmentTrim(day);
+      lights.setDaylight(day);
+      glass.setDaylight(day);
+      tiles.setDaylight(day);
+    },
     animate(t: number, updatePreview: boolean) {
       glass.time.value = t;
       if (updatePreview) game.screen.redraw(t);
     },
     dispose() {
-      mirror?.getRenderTarget().dispose();
+      tiles.dispose();
+      lights.dispose();
       glass.dispose();
       scene.traverse((obj) => {
         if (!(obj instanceof T.Mesh || obj instanceof T.Sprite)) return;

@@ -26,15 +26,42 @@ export function group(parent: T.Object3D, x = 0, y = 0, z = 0, yaw = 0) {
   return g;
 }
 
-export function paint(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+function canvasForPaint(w: number, h: number) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
+  return canvas;
+}
+
+export function paint(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+  const canvas = canvasForPaint(w, h);
   draw(canvas.getContext('2d')!);
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
+}
+
+// Repaint signs and screens in-place, keeping one GPU texture per surface.
+export class ThemedTexture extends T.CanvasTexture {
+  constructor(
+    w: number,
+    h: number,
+    private draw: (ctx: CanvasRenderingContext2D, day: boolean) => void
+  ) {
+    super(canvasForPaint(w, h));
+    this.colorSpace = T.SRGBColorSpace;
+    this.anisotropy = 4;
+  }
+
+  setDaylight(day: boolean) {
+    const c = this.image.getContext('2d');
+    c.clearRect(0, 0, this.image.width, this.image.height);
+    c.save();
+    this.draw(c, day);
+    c.restore();
+    this.needsUpdate = true;
+  }
 }
 
 export function ink(map: T.Texture, color = 0xffffff) {
@@ -45,7 +72,14 @@ export function lit(color: number) {
   return new T.MeshBasicMaterial({ color });
 }
 
-export function mesh(parent: T.Object3D, geo: T.BufferGeometry, mat: Finish, x: number, y: number, z: number) {
+export function mesh(
+  parent: T.Object3D,
+  geo: T.BufferGeometry,
+  mat: Finish,
+  x: number,
+  y: number,
+  z: number
+) {
   const surface =
     typeof mat === 'number'
       ? new T.MeshPhongMaterial({
@@ -143,18 +177,17 @@ export function glow(
   z: number,
   w: number,
   h: number,
-  opacity: number
+  opacity: number,
+  facing: 'camera' | 'wall' = 'camera'
 ) {
-  const sprite = new T.Sprite(
-    new T.SpriteMaterial({
-      map,
-      color,
-      opacity,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      transparent: true,
-    })
-  );
+  const options = { map, color, opacity, blending: T.AdditiveBlending, depthWrite: false, transparent: true };
+  // A camera-facing glow would slice through the door frame at an angle.
+  if (facing === 'wall') {
+    const material = new T.MeshBasicMaterial({ ...options, side: T.DoubleSide });
+    plane(p, material, x, y, z, w, h);
+    return;
+  }
+  const sprite = new T.Sprite(new T.SpriteMaterial(options));
   sprite.scale.set(w, h, 1);
   sprite.position.set(x, y, z);
   p.add(sprite);
@@ -222,5 +255,23 @@ export function batch(root: T.Scene | T.Group) {
     0,
     0
   );
-  mesh(root, mergeGeometries(luminous), new T.MeshBasicMaterial({ vertexColors: true }), 0, 0, 0);
+  const trim = mergeGeometries(luminous);
+  mesh(root, trim, new T.MeshBasicMaterial({ vertexColors: true }), 0, 0, 0);
+
+  // Shift the neon trim to amber without rebuilding the room or changing
+  // the colors of the books, plants and other objects in the solid batch.
+  const colors = trim.getAttribute('color');
+  const neon = colors.array.slice();
+  return (day: boolean) => {
+    if (day) {
+      for (let i = 0; i < neon.length; i += 3) {
+        const g = neon[i + 1];
+        const value = Math.max(neon[i], g, neon[i + 2]);
+        colors.setXYZ(i / 3, value, value * 0.24 + g * 0.54, value * 0.048 + g * 0.26);
+      }
+    } else {
+      colors.array.set(neon);
+    }
+    colors.needsUpdate = true;
+  };
 }
