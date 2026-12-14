@@ -1,0 +1,269 @@
+.about-view {
+  --ink: #111027;
+  --salmon: #ff795e;
+  --mint: #51e3cc;
+  display: flex;
+  padding: 7dvh 3vw;
+  min-height: 100%;
+  background: #0803178c;
+  backdrop-filter: blur(5px);
+  color: #fff1dc;
+  font:
+    500 1rem/1.35 'Space Grotesk',
+    sans-serif;
+}
+.about-print {
+  container-type: inline-size;
+  margin: auto;
+  width: min(100%, max(820px, 116dvh), 1380px);
+  background: var(--ink);
+  display: grid;
+  grid-template-columns: 34% 1fr;
+  outline: 5px solid #080611;
+  box-shadow: 0 8px 60px #020012c7;
+}
+.about-print header {
+  background: #ff674f;
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+}
+.about-art {
+  flex: 1;
+  background: url(/room/triptych.webp) 0% 50% / 300% 100% no-repeat;
+  border-bottom: 0.52cqw solid var(--ink);
+}
+.about-print h1,
+.about-print h2,
+.about-print h3 {
+  font:
+    900 8.05cqw/1 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+}
+.about-print h1 {
+  margin: 1cqw 1.7cqw 0.55cqw;
+}
+.about-print header p,
+.about-key,
+.about-stop span {
+  font:
+    bold 1.19cqw/1.3 ui-monospace,
+    monospace;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+.about-print header p {
+  margin: 0 2cqw 2cqw;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.about-print header p::after {
+  content: '';
+  height: 1.32cqw;
+  width: 7cqw;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ink) 0 1px,
+    transparent 1px 3px,
+    var(--ink) 3px 6px,
+    transparent 6px 8px
+  );
+}
+.about-history {
+  display: flex;
+  flex-direction: column;
+  padding: 1.8cqw 3cqw 2cqw;
+  background: radial-gradient(#ff947212 0.8px, transparent 0.9px) 0 0 / 7px 7px;
+}
+.about-heading,
+.about-stop,
+.about-key,
+.about-key span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.about-heading {
+  padding-bottom: 1.2cqw;
+  border-bottom: 0.25cqw solid var(--salmon);
+}
+.about-heading h2 {
+  font-size: 5.28cqw;
+}
+.about-key {
+  gap: 1.5em;
+}
+.about-key span {
+  gap: 0.55em;
+}
+.about-key span::before,
+.about-history li::before {
+  content: '';
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  background: var(--salmon);
+}
+.about-key span + span::before,
+.about-history .degree::before {
+  border-radius: 0;
+  background: var(--mint);
+  transform: rotate(45deg);
+}
+.about-history ol {
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin-left: 0.75cqw;
+  margin-top: 1.42cqw;
+  font-size: clamp(13px, 1.33cqw, 19px);
+  gap: 1.15cqw;
+}
+.about-history li {
+  position: relative;
+  padding-left: 2.8cqw;
+}
+.about-history li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  width: 2px;
+  background: #e8837066;
+  left: -1px;
+  top: 1.5cqw;
+  height: calc(100% + 1.5cqw);
+}
+.about-history li::before {
+  position: absolute;
+  width: 1.1cqw;
+  height: 1.1cqw;
+  top: 1cqw;
+  left: -0.55cqw;
+  box-shadow: 0 0 0 0.35cqw var(--ink);
+  z-index: 1;
+}
+.about-stop h3 {
+  font-size: 2.95cqw;
+}
+.about-stop span {
+  color: var(--salmon);
+  font-size: 1.24cqw;
+}
+.degree .about-stop span {
+  color: var(--mint);
+}
+.about-role {
+  font-size: 1.11em;
+  font-weight: 700;
+  margin-top: 0.23em;
+}
+.about-role span,
+.about-detail {
+  color: #c8bed6;
+  font-weight: 500;
+}
+.about-detail {
+  margin-top: 0.18em;
+  text-wrap: pretty;
+}
+@media (min-width: 961px) {
+  .about-print {
+    aspect-ratio: 2.097/1.55;
+  }
+}
+@media (min-width: 961px) and (max-height: 820px) {
+  .about-history ol {
+    gap: 0.58cqw;
+  }
+  .about-history li:not(:last-child)::after {
+    height: calc(100% + 0.9cqw);
+  }
+  .about-heading {
+    padding-bottom: 0.85cqw;
+  }
+  .about-detail {
+    line-height: 1.24;
+  }
+  .about-view {
+    padding-top: max(55px, 7dvh);
+    padding-bottom: min(6dvh, calc(14dvh - 55px));
+  }
+}
+@media (max-width: 960px) {
+  .about-view {
+    position: absolute;
+    inset: calc(54px + env(safe-area-inset-top)) 0 0;
+    padding: 8px 4vw 4vw;
+    min-height: 0;
+    overflow-y: auto;
+    background: #080317b5;
+  }
+  .about-print {
+    display: block;
+    max-width: 680px;
+  }
+  .about-print header {
+    flex-direction: row;
+    align-items: center;
+    gap: 4cqw;
+    flex-wrap: wrap;
+  }
+  .about-art {
+    flex: 0 0 32%;
+    height: 24cqw;
+    background-size: 300% auto;
+    background-position: 0 48%;
+    border-bottom: 0;
+  }
+  .about-print h1 {
+    font-size: 13.8cqw;
+    margin: 0;
+  }
+  .about-print header p {
+    display: none;
+  }
+  .about-history {
+    padding: 4cqw 5cqw 6cqw;
+  }
+  .about-history ol {
+    font-size: clamp(14px, 3cqw, 17px);
+    gap: 1.2em;
+    margin: 4cqw 0 0 1.5cqw;
+  }
+  .about-heading {
+    padding-bottom: 3cqw;
+  }
+  .about-heading h2 {
+    font-size: 9cqw;
+  }
+  .about-key,
+  .about-stop span {
+    font-size: clamp(10px, 2.6cqw, 14px);
+  }
+  .about-key {
+    gap: 0.8em;
+  }
+  .about-history li {
+    padding-left: 5cqw;
+  }
+  .about-history li::before {
+    width: 2.5cqw;
+    height: 2.5cqw;
+    top: 2.3cqw;
+    left: -1.25cqw;
+  }
+  .about-history li:not(:last-child)::after {
+    top: 3.6cqw;
+    height: calc(100% + 1.2em);
+  }
+  .about-stop h3 {
+    font-size: 7.2cqw;
+  }
+  .about-role,
+  .about-detail {
+    font-size: 1em;
+  }
+}

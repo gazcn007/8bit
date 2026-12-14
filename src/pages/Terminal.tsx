@@ -587,7 +587,7 @@ const Terminal: React.FC = () => {
 
       <div
         className="relative z-10 mx-auto flex h-full w-full max-w-[1800px] items-center px-4 py-2 md:px-6 md:py-6"
-        style={{ minHeight: 0, paddingBottom: '70px', paddingTop: '30px' }}
+        style={{ minHeight: 0, paddingBottom: '16px', paddingTop: 'calc(62px + env(safe-area-inset-top))' }}
       >
         <div
           className="relative mx-auto h-full w-full"

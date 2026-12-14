@@ -125,7 +125,7 @@ const Gadgets: React.FC = () => {
         </div>
 
         {/* Right Side - Big Picture with Description */}
-        <div className="flex-1 md:flex-1 w-full flex flex-col items-center justify-center p-4 md:p-8 relative">
+        <div className="flex-1 md:flex-1 w-full flex flex-col items-center justify-center px-4 md:px-8 pt-16 pb-6 relative">
           {/* Mobile Navigation Buttons */}
           <div className="md:hidden absolute left-2 right-2 top-1/2 -translate-y-1/2 flex justify-between z-20 pointer-events-none">
             <motion.button
@@ -194,7 +194,7 @@ const Gadgets: React.FC = () => {
                 <img
                   src={selectedGadget.image}
                   alt={selectedGadget.name}
-                  className="max-w-full max-h-[600px] object-contain"
+                  className="max-w-full max-h-[min(600px,calc(100dvh-240px))] object-contain"
                   style={{
                     filter: 'var(--glow-drop)'
                   }}

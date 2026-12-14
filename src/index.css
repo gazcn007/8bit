@@ -1,16 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ===== Theme tokens =====
-   Dark is the default (:root). Light mode is the "80s Macintosh off-white"
-   look, applied when <html data-theme="light">. The per-page accent is set
-   via <html data-page="..."> so each page keeps its own color identity.
-   Brand / semantic colors (flags, map colors, Airbnb coral, etc.) are NOT
-   tokenized — only the chrome (background, ink, accent, glow) is. */
+/* Dark chrome with a distinct accent for each page. */
 :root {
+  color-scheme: dark;
   --paper: #000000;              /* page background */
   --panel: rgba(0, 0, 0, 0.9);   /* card / panel fill */
   --panel-strong: #000000;       /* fully opaque panel fill */
@@ -31,30 +25,6 @@
 [data-page='terminal'] { --accent: #ffe66d; }
 [data-page='about'] { --accent: #ff6b35; }
 [data-page='gadgets'] { --accent: #9b59b6; }
-
-[data-theme='light'] {
-  --paper: #e8e3d5;
-  --panel: #f3efe4;
-  --panel-strong: #f3efe4;
-  --ink: #1b1a17;
-  --glow-text: none;
-  --glow-text-strong: none;
-  --glow-box: none;
-  --glow-drop: drop-shadow(0 0 0 transparent);
-  --scrim: rgba(27, 26, 23, 0.45);
-  --panel-shadow: 4px 4px 0 rgba(27, 26, 23, 0.18);
-}
-
-[data-theme='light'][data-page='home'] { --accent: #2f6d2e; }
-[data-theme='light'][data-page='terminal'] { --accent: #7a5a12; }
-[data-theme='light'][data-page='about'] { --accent: #9a4316; }
-[data-theme='light'][data-page='gadgets'] { --accent: #5e3370; }
-
-/* Smooth theme switch (only chrome props; leaves transform/opacity to framer-motion) */
-*, *::before, *::after {
-  transition: background-color 0.25s ease, border-color 0.25s ease,
-    color 0.25s ease, box-shadow 0.25s ease;
-}
 
 * {
   margin: 0;

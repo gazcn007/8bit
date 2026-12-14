@@ -1,127 +1,361 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import ParallaxBackground from '../components/ParallaxBackground';
-import { motion } from 'framer-motion';
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  ArrowUpRight,
+  Bath,
+  BedDouble,
+  CookingPot,
+  Monitor,
+  CloudRain,
+  Gamepad2,
+  Maximize,
+  Menu,
+  Minimize,
+  Mouse,
+  MousePointer2,
+  Package,
+  RotateCcw,
+  TerminalSquare,
+  User,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import type { createRoom } from '../room/controller';
+import type { Destination } from '../room/scene';
+import { rainSound } from '../room/audio';
+import { useIsMobile } from '../hooks/useIsMobile';
+import '@fontsource/barlow-condensed/latin-900.css';
+import '@fontsource/space-grotesk/latin-500.css';
+import '@fontsource/space-grotesk/latin-700.css';
+import '../room/room.css';
 
-const Home: React.FC = () => {
-  const navigate = useNavigate();
-  const [isMobile, setIsMobile] = useState(false);
-  const [isSafari, setIsSafari] = useState(false);
-
-  useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768 || /Android|webOS|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent));
-    };
-    
-    const checkSafari = () => {
-      const isSafariBrowser = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-      setIsSafari(isSafariBrowser);
-    };
-    
-    checkMobile();
-    checkSafari();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, []);
-  return (
-    <div className="relative w-full h-screen overflow-hidden bg-[var(--paper)]">
-      <ParallaxBackground color="#00FF41" variant="grid" />
-
-      <div className="relative z-10 flex flex-col items-center justify-center h-full px-4 pb-32">
-        <motion.div
-          initial={{ opacity: 0, y: 50 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1, delay: 0.2 }}
-          className="text-center"
-        >
-          <motion.h1
-            className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold mb-4 md:mb-6 tracking-wider"
-            style={{
-              fontFamily: '"Press Start 2P", cursive',
-              textShadow: (isMobile || isSafari)
-                ? 'var(--glow-text)'
-                : 'var(--glow-text-strong)',
-              color: 'var(--accent)',
-              WebkitFontSmoothing: 'antialiased',
-              MozOsxFontSmoothing: 'grayscale',
-              textRendering: 'optimizeLegibility',
-              willChange: 'auto'
-            }}
-            initial={{ scale: 0.8 }}
-            animate={{ scale: 1 }}
-            transition={{
-              duration: 0.5,
-              delay: 0.5,
-              type: 'spring',
-              stiffness: 200
-            }}
-          >
-            PLAYER 1
-          </motion.h1>
-
-          <motion.p
-            className="text-sm sm:text-base md:text-xl lg:text-2xl mb-6 md:mb-8 tracking-wide"
-            style={{
-              fontFamily: '"Press Start 2P", cursive',
-              color: 'var(--accent)',
-              textShadow: 'var(--glow-text)'
-            }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.8, delay: 0.8 }}
-          >
-            START YOUR ADVENTURE
-          </motion.p>
-
-          <motion.div
-            className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-8"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 1.2 }}
-          >
-            <motion.button
-              className="px-8 py-4 border-4 border-[var(--accent)] bg-[var(--paper)] text-[var(--accent)] font-bold text-lg tracking-wider transition-colors hover:bg-[var(--accent)] hover:text-[var(--paper)] hover:shadow-[var(--glow-box)]"
-              style={{ fontFamily: '"Press Start 2P", cursive' }}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => {
-                localStorage.removeItem('gameCurrentLevel');
-                navigate('/game');
-              }}
-            >
-              PRESS START
-            </motion.button>
-
-            <motion.button
-              className="px-8 py-4 border-4 border-[var(--accent)] bg-transparent text-[var(--accent)] font-bold text-lg tracking-wider transition-colors hover:text-[var(--paper)] hover:bg-[var(--accent)] hover:shadow-[var(--glow-box)]"
-              style={{ fontFamily: '"Press Start 2P", cursive' }}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => navigate('/game')}
-            >
-              CONTINUE
-            </motion.button>
-          </motion.div>
-        </motion.div>
-
-        {!isMobile && (
-          <motion.div
-            className="absolute bottom-32 text-center w-full"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: [0, 1, 0] }}
-            transition={{ duration: 2, repeat: Infinity, repeatDelay: 0.5 }}
-            style={{
-              fontFamily: '"Press Start 2P", cursive',
-              color: 'var(--accent)',
-              fontSize: '14px'
-            }}
-          >
-            MOVE MOUSE TO EXPLORE
-          </motion.div>
-        )}
-      </div>
-    </div>
-  );
+const sections = {
+  game: { name: 'Play arcade', icon: Gamepad2 },
+  about: { name: 'About me', icon: User },
+  gadgets: { name: 'Gadgets', icon: Package },
+  terminal: { name: 'Terminal', icon: TerminalSquare },
 };
 
+const places = [
+  { name: 'Desk', icon: Monitor },
+  { name: 'Kitchen', icon: CookingPot },
+  { name: 'Bedroom', icon: BedDouble },
+  { name: 'Bathroom', icon: Bath },
+] as const;
+
+function PixelMark() {
+  return (
+    <svg viewBox="0 0 13 11" fill="currentColor" aria-hidden="true">
+      <path
+        fillRule="evenodd"
+        d="M2 0h1v1H2zm8 0h1v1h-1zM3 1h1v1H3zm6 0h1v1H9zM2 3h2V2h5v1h2v1h1v1h1v4h-2V7h-1v2H3V7H2v2H0V5h1V4h1zm1 1v2h2V4zm5 0v2h2V4zM3 9v1H2v1h3v-1H4V9zm6 0v1H8v1h3v-1h-1V9z"
+      />
+    </svg>
+  );
+}
+
+interface RoomProps {
+  active?: Destination;
+  children: ReactNode;
+}
+
+function Home({ active, children }: RoomProps) {
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const touch = useIsMobile();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const room = useRef<ReturnType<typeof createRoom>>();
+  const audio = useRef<AudioContext>();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  const [hover, setHover] = useState<Destination>();
+  const [menu, setMenu] = useState(false);
+  const [resume, setResume] = useState(false);
+  const [sound, setSound] = useState(false);
+  const [full, setFull] = useState(!!document.fullscreenElement);
+  const playing = active === 'game';
+
+  const exit = useCallback(() => {
+    if (state?.fromRoom) navigate(-1);
+    else navigate('/', { replace: true });
+  }, [state, navigate]);
+
+  function launch(id: Destination) {
+    setMenu(false);
+    setResume(false);
+    navigate('/' + id, { state: { fromRoom: true } });
+  }
+
+  function open(id: Destination) {
+    if (id === 'game' && Number(localStorage.getItem('gameCurrentLevel')) > 0) {
+      setMenu(false);
+      setResume(true);
+    } else launch(id);
+  }
+  const activate = useRef(open);
+  activate.current = open;
+
+  useEffect(() => {
+    let live = true;
+    async function init() {
+      try {
+        const { createRoom, loadArt } = await import('../room/controller');
+        if (!live) return;
+        const art = await loadArt();
+        if (!live || !canvas.current) return;
+        room.current = createRoom(canvas.current, art, (id) => activate.current(id), setHover);
+        setStatus('ready');
+      } catch (error) {
+        console.error('The 3D room could not load.', error);
+        if (live) setStatus('unavailable');
+      }
+    }
+    const change = () => setFull(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', change);
+    init();
+    return () => {
+      live = false;
+      document.removeEventListener('fullscreenchange', change);
+      room.current?.dispose();
+      audio.current?.close();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (active && document.activeElement === canvas.current) canvas.current?.blur();
+    room.current?.setView(active, menu || resume);
+    if (menu || resume) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [active, menu, resume, status]);
+
+  useEffect(() => {
+    if (!active) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
+      exit();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [active, exit]);
+
+  useEffect(() => {
+    if (playing || !sound) audio.current?.suspend();
+    else audio.current?.resume();
+  }, [playing, sound]);
+
+  function stick(e: PointerEvent<HTMLDivElement>) {
+    const pad = e.currentTarget;
+    if (e.type === 'pointerdown') pad.setPointerCapture(e.pointerId);
+    if (!pad.hasPointerCapture(e.pointerId) && e.type !== 'lostpointercapture') return;
+    const rect = pad.getBoundingClientRect();
+    const dx = e.clientX - rect.x - rect.width / 2,
+      dy = e.clientY - rect.y - rect.height / 2;
+    const scale = e.type === 'lostpointercapture' ? 0 : 1 / Math.max(30, Math.hypot(dx, dy));
+    room.current?.move(dx * scale, dy * scale);
+    pad.style.setProperty('--stick-x', dx * scale * 27 + 'px');
+    pad.style.setProperty('--stick-y', dy * scale * 27 + 'px');
+  }
+  function closeDialog() {
+    setMenu(false);
+    setResume(false);
+  }
+
+  const links = (Object.keys(sections) as Destination[]).map((id) => {
+    const { icon: Icon, name } = sections[id];
+    return (
+      <button key={id} onClick={() => open(id)}>
+        <Icon size={20} />
+        {name}
+        <ArrowUpRight size={17} />
+      </button>
+    );
+  });
+
+  return (
+    <>
+      <div className={'room room-' + status + (active ? ' room-focused' : '')} aria-hidden={!!active}>
+        <canvas
+          ref={canvas}
+          tabIndex={status === 'ready' && !active ? 0 : -1}
+          aria-label="Carl Liu’s 3D room. Use WASD to walk, drag or use arrow keys to look, E to interact, R to reset."
+        />
+        <div className="room-shade" />
+        <header className="room-header">
+          <h1>
+            <PixelMark />
+            <span>
+              Carl Liu<small>Software Engineer</small>
+            </span>
+          </h1>
+          <div className="room-actions">
+            {typeof AudioContext !== 'undefined' && (
+              <button
+                title={sound ? 'Mute rain' : 'Listen to rain'}
+                aria-pressed={sound}
+                onClick={() => {
+                  audio.current ??= rainSound();
+                  setSound(!sound);
+                }}
+              >
+                {sound ? <Volume2 /> : <VolumeX />}
+              </button>
+            )}
+            {document.fullscreenEnabled && (
+              <button
+                title={full ? 'Exit fullscreen' : 'Enter fullscreen'}
+                onClick={() => {
+                  if (document.fullscreenElement) document.exitFullscreen();
+                  else document.documentElement.requestFullscreen();
+                }}
+              >
+                {full ? <Minimize /> : <Maximize />}
+              </button>
+            )}
+            <button aria-label="Menu" onClick={() => setMenu(true)} aria-haspopup="dialog">
+              <Menu />
+              Menu
+            </button>
+          </div>
+        </header>
+        {status === 'ready' && (
+          <>
+            <div className={'room-aim' + (hover ? ' active' : '')} />
+            {hover && !touch && (
+              <div className="room-prompt">
+                <kbd>E</kbd>
+                {hover === 'about' ? 'Zoom in · About me' : sections[hover].name}
+              </div>
+            )}
+            <footer className="room-footer">
+              <span className="room-location">
+                <CloudRain size={19} />
+                Hong Kong
+              </span>
+              {touch ? (
+                <>
+                  <div
+                    className="room-stick"
+                    onPointerDown={stick}
+                    onPointerMove={stick}
+                    onLostPointerCapture={stick}
+                  >
+                    <i />
+                  </div>
+                  <span className="room-instructions">Drag to look · Tap to interact</span>
+                </>
+              ) : (
+                <div className="room-instructions">
+                  <span>
+                    <span>
+                      {['W', 'A', 'S', 'D'].map((k) => (
+                        <kbd key={k}>{k}</kbd>
+                      ))}
+                    </span>{' '}
+                    Move
+                  </span>
+                  <span>
+                    <Mouse size={18} /> Drag to look
+                  </span>
+                  <span>
+                    <MousePointer2 size={17} /> Click or <kbd>E</kbd> to interact
+                  </span>
+                </div>
+              )}
+              <button title="Reset view (R)" onClick={() => room.current?.reset()}>
+                <RotateCcw size={16} />
+                <span>Reset view</span>
+              </button>
+            </footer>
+          </>
+        )}
+        {status === 'loading' && (
+          <div className="room-loading" role="status">
+            <PixelMark />
+            Loading room…
+          </div>
+        )}
+        {status === 'unavailable' && (
+          <div className="room-panel fallback">
+            <h2>Explore the site</h2>
+            <p>The 3D room is unavailable in this browser.</p>
+            {links}
+          </div>
+        )}
+        <dialog
+          className="room-panel"
+          aria-labelledby="room-dialog-title"
+          ref={dialog}
+          onCancel={closeDialog}
+          onClick={(e) => {
+            if (e.currentTarget === e.target) closeDialog();
+          }}
+        >
+          <div>
+            <button title="Close" onClick={closeDialog}>
+              <X size={20} />
+            </button>
+            <h2 id="room-dialog-title">{resume ? 'Arcade' : 'Menu'}</h2>
+            {resume ? (
+              <>
+                <button onClick={() => launch('game')}>
+                  <Gamepad2 size={20} />
+                  Continue game
+                </button>
+                <button
+                  onClick={() => {
+                    localStorage.removeItem('gameCurrentLevel');
+                    launch('game');
+                  }}
+                >
+                  <RotateCcw size={20} />
+                  Start over
+                </button>
+              </>
+            ) : (
+              <>
+                {links}
+                {status === 'ready' && (
+                  <div className="room-places">
+                    <h3>Explore the apartment</h3>
+                    {places.map(({ name, icon: Icon }) => (
+                      <button
+                        key={name}
+                        onClick={() => {
+                          room.current?.visit(name);
+                          closeDialog();
+                        }}
+                      >
+                        <Icon size={18} />
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </dialog>
+      </div>
+      {playing && (
+        <div className="room-arcade">
+          <div className="room-display">{children}</div>
+          {!touch && (
+            <button className="room-exit" onClick={exit}>
+              <kbd>Esc</kbd> Exit arcade
+            </button>
+          )}
+        </div>
+      )}
+      {active && !playing && (
+        <main className={'room-section room-section-' + active}>
+          {children}
+          <button className="room-back" onClick={exit} aria-label="Zoom out to room">
+            {touch ? <X size={16} /> : <kbd>Esc</kbd>} Zoom out
+          </button>
+        </main>
+      )}
+    </>
+  );
+}
 export default Home;
