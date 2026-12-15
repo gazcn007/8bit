@@ -1,4 +1,5 @@
-import { bedBounds, fixtures, viewpoints } from './apartment';
+import { bedBounds, entry, fixtures, viewpoints } from './apartment';
+import { createStreets, doorstep } from './kowloon';
 import { mouseLook, type MouseMode } from './mouseLook';
 import { lens } from './lens';
 import * as T from 'three';
@@ -48,9 +49,21 @@ function constrain(pos: T.Vector3) {
 }
 
 const bed = { id: 'bed', bounds: bedBounds } as const;
+const exitDoor = {
+  id: 'street',
+  bounds: new T.Box3().setFromCenterAndSize(
+    new T.Vector3(entry.x + 0.15, 1.38, entry.z), new T.Vector3(0.3, 2.76, entry.width)
+  ),
+} as const;
+const homeDoor = {
+  id: 'home',
+  bounds: new T.Box3().setFromCenterAndSize(
+    new T.Vector3(doorstep.x, 1.3, doorstep.z - 0.1), new T.Vector3(1.24, 2.6, 0.2)
+  ),
+} as const;
 const duration = { drink: 45, shower: 5 };
 export type RoomEffect = keyof typeof duration;
-type Selection = Interaction | { id: 'bed' | RoomEffect; bounds: T.Box3 };
+type Selection = Interaction | typeof bed | typeof exitDoor | typeof homeDoor | { id: RoomEffect; bounds: T.Box3 };
 export type Action = Selection['id'];
 
 export function createRoom(
@@ -61,14 +74,19 @@ export function createRoom(
   onHover: (id?: Action) => void,
   onMouseLook: (mode: MouseMode) => void,
   onMenu: () => void,
-  onEffect: (id?: RoomEffect) => void
+  onEffect: (id?: RoomEffect) => void,
+  onOutside: (outside: boolean) => void
 ) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const output = lens(renderer);
   const room = buildScene(art, renderer.extensions.has('EXT_color_buffer_float'));
+  const streets = createStreets(renderer);
   const camera = new T.PerspectiveCamera(59, 1, 0.035, 45);
+  const streetCamera = new T.PerspectiveCamera(72, 1, 0.05, 125);
+  let outside = false;
+  let daylight = false;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const keys = new Set<string>();
   const stick = new T.Vector2();
@@ -149,21 +167,57 @@ export function createRoom(
     }
   );
 
+  function changeLocation(street: boolean) {
+    clearInput();
+    flight = undefined;
+    atStart = false;
+    dirty = true;
+    if (outside === street) return;
+    outside = street;
+    onOutside(street);
+  }
+
+  function enterStreet() {
+    changeLocation(true);
+    setEffect();
+    camera.position.set(0.28, 1.54, 12.97);
+    yaw = 0.058;
+    pitch = 0.064;
+  }
+
+  function returnHome() {
+    changeLocation(false);
+    camera.position.set(-3.32, start.y, entry.z);
+    yaw = -0.97;
+    pitch = -0.08;
+  }
+
   function reset() {
+    changeLocation(false);
     camera.position.copy(start);
     yaw = 0;
     pitch = -0.066;
     // On narrow screens start facing the machine and the window.
     if (camera.aspect < 1.18) {
       const narrow = clamp((0.96 - camera.aspect) / 0.5, 0, 1);
-      camera.position.set(-0.55 * narrow, 1.48, 4.43);
-      yaw = 0.145 * narrow;
+      camera.position.set(0.14 * narrow, 1.48, 4.43);
+      yaw = 0.25 * narrow;
     }
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
     camera.updateMatrixWorld();
-    flight = undefined;
     atStart = true;
-    dirty = true;
+  }
+
+  function streetView() {
+    streetCamera.position.copy(camera.position);
+    streetCamera.quaternion.copy(camera.quaternion);
+    streetCamera.updateMatrixWorld();
+    return streetCamera;
+  }
+
+  function drawRoom() {
+    room.updateWindows(camera, streets);
+    output.draw(room.scene, camera);
   }
 
   function resize() {
@@ -176,12 +230,15 @@ export function createRoom(
       76
     );
     camera.updateProjectionMatrix();
+    streetCamera.aspect = camera.aspect;
+    streetCamera.fov = camera.aspect < 1 ? 88 : 76;
+    streetCamera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65, Math.sqrt(3050000 / (width * height))));
     renderer.setSize(width, height, false);
     output.resize();
     if (flight?.phase === 'held') {
       pose(1);
-      output.draw(room.scene, camera);
+      drawRoom();
     } else if (atStart && !flight) reset();
     dirty = true;
   }
@@ -197,8 +254,13 @@ export function createRoom(
   const toward = new T.Vector3();
   function pick(mouse: T.Vector2, proximity = true) {
     camera.updateMatrixWorld();
-    ray.setFromCamera(mouse, camera);
+    ray.setFromCamera(mouse, outside ? streetView() : camera);
     const { x, z } = camera.position;
+    if (outside) {
+      if (z > 9 && z < doorstep.z && Math.abs(x) < 3.1 && ray.ray.intersectsBox(homeDoor.bounds))
+        return homeDoor;
+      return;
+    }
     // Direct clicks need a hit. E and the touch prompt also work at eye
     // level while facing the counter or tub, including from the room shortcut.
     const fixture = x > 4.58 ? room.drink : z > 8.04 && x < -0.73 ? room.shower : undefined;
@@ -219,6 +281,7 @@ export function createRoom(
       return;
     }
     if (outsideLounge(camera.position)) return;
+    if (ray.ray.intersectsBox(exitDoor.bounds)) return exitDoor;
     let nearest = Infinity;
     let selected: Interaction | undefined;
     for (const target of room.targets) {
@@ -294,7 +357,7 @@ export function createRoom(
 
   function zoomOut() {
     if (!flight) return;
-    if (flight.phase === 'in') {
+    if (flight.phase === 'in' || outside) {
       pose(0);
       flight = undefined;
     } else if (flight.phase === 'held') {
@@ -431,6 +494,35 @@ export function createRoom(
   const down = (key: string) => Number(keys.has(key));
   const velocity = new T.Vector2();
 
+  // A deliberate step into either doorway crosses the threshold. Sliding
+  // sideways along a wall or backing up beside a door stays in the scene.
+  function walk(dt: number) {
+    velocity
+      .set(down('d') - down('a') + stick.x, down('s') - down('w') + stick.y)
+      .clampLength(0, 1)
+      .multiplyScalar(dt * (outside ? 1.72 : 2.48));
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    const dx = cos * velocity.x + sin * velocity.y;
+    const dz = -sin * velocity.x + cos * velocity.y;
+    const advancing = velocity.y < 0;
+    const p = camera.position;
+    if (outside) {
+      if (streets.allowed(p.x + dx, p.z)) p.x += dx;
+      if (streets.allowed(p.x, p.z + dz)) p.z += dz;
+      if (advancing && cos < -0.65 && p.z > doorstep.z - 0.39 && Math.abs(p.x - doorstep.x) < 0.53) {
+        returnHome();
+      }
+    } else {
+      p.x += dx;
+      p.z += dz;
+      constrain(p);
+      if (advancing && sin > 0.65 && p.x < entry.x + 0.55 && Math.abs(p.z - entry.z) < 1) {
+        enterStreet();
+      }
+    }
+  }
+
   let last = 0,
     lastPreview = -1;
   function frame(now: number) {
@@ -438,11 +530,11 @@ export function createRoom(
     if (suspended) {
       // A close-up holds the camera still but the photographs keep changing.
       if (flight?.target.id === 'gallery' && room.updateGallery(now, reduced.matches)) {
-        output.draw(room.scene, camera);
+        drawRoom();
       }
       return;
     }
-    if (room.updateGallery(now, reduced.matches)) dirty = true;
+    if (!outside && room.updateGallery(now, reduced.matches)) dirty = true;
     if (effect && now - started >= duration[effect] * 1000) setEffect();
     const moving = keys.size > 0 || stick.lengthSq() > 0;
     if (!dirty && !moving && !flight && (reduced.matches || now - last < 32)) return;
@@ -459,7 +551,7 @@ export function createRoom(
         flight.phase = 'held';
         suspended = true;
         updateEffect(now);
-        output.draw(room.scene, camera);
+        drawRoom();
         onOpen(flight.target.id);
         return;
       }
@@ -467,30 +559,29 @@ export function createRoom(
     } else {
       yaw += (down('arrowleft') - down('arrowright')) * dt * 1.68;
       pitch = clamp(pitch + (down('arrowup') - down('arrowdown')) * dt * 1.38, -1.37, 1.37);
+      if (moving) walk(dt);
       camera.rotation.set(pitch, yaw, 0, 'YXZ');
-      if (moving) {
-        velocity
-          .set(down('d') - down('a') + stick.x, down('s') - down('w') + stick.y)
-          .clampLength(0, 1)
-          .multiplyScalar(dt * 2.48);
-        camera.position.x += Math.cos(yaw) * velocity.x + Math.sin(yaw) * velocity.y;
-        camera.position.z += -Math.sin(yaw) * velocity.x + Math.cos(yaw) * velocity.y;
-        constrain(camera.position);
-      }
       if (!drag && (dirty || moving)) highlight(pick(usingPointer ? pointer : center));
     }
     const t = reduced.matches ? 0 : now / 1000;
+    if (outside && !flight) {
+      streets.render(streetView(), t, daylight);
+      dirty = false;
+      return;
+    }
     updateEffect(now);
     room.piano.update(music.paused ? null : music.currentTime, reduced.matches);
     room.animate(t, t - lastPreview > 0.1);
     if (t - lastPreview > 0.1) lastPreview = t;
-    output.draw(room.scene, camera);
+    drawRoom();
     dirty = false;
   }
   renderer.setAnimationLoop(frame);
 
   return {
     reset,
+    enterStreet,
+    returnHome,
     setEffect,
     startMouseLook() {
       if (!suspended && (!flight || flight.phase === 'out')) mouse.start();
@@ -501,6 +592,7 @@ export function createRoom(
       resumeLook = false;
     },
     setDaylight(day: boolean) {
+      daylight = day;
       setEffect();
       room.setDaylight(day);
       output.setDaylight(day);
@@ -511,16 +603,12 @@ export function createRoom(
     },
     visit(name: keyof typeof viewpoints) {
       const [x, z, angle, tilt] = viewpoints[name];
-      clearInput();
-      // A room shortcut overrides any zoom-out still returning from a page.
-      flight = undefined;
-      atStart = false;
+      changeLocation(false);
       camera.position.set(x, start.y, z);
       yaw = angle;
       // Keep the window and bedside light together in a portrait viewport.
       if (name === 'Bedroom') yaw += 0.18 * clamp((1 - camera.aspect) / 0.55, 0, 1);
       pitch = tilt;
-      dirty = true;
     },
     move(x: number, y: number) {
       stick.set(x, y);
@@ -542,7 +630,7 @@ export function createRoom(
           flight.phase = 'held';
           pose(1);
           updateEffect(performance.now());
-          output.draw(room.scene, camera);
+          drawRoom();
         }
       } else {
         resumeLook = false;
@@ -555,6 +643,7 @@ export function createRoom(
       observer.disconnect();
       renderer.setAnimationLoop(null);
       room.dispose();
+      streets.dispose();
       output.dispose();
       renderer.dispose();
     },

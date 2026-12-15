@@ -217,7 +217,7 @@ export function buildScene(art: Art, floatTargets: boolean) {
   const surface = grain();
   scene.background = new T.Color(0x100a1f);
   const tiles = floor(scene, surface, floatTargets);
-  const glass = windowPanes(scene, art);
+  const glass = windowPanes(scene);
   windowFrame(scene, halo);
   const { side, computer } = walls(scene, surface, halo);
   const { photos, targets } = prints(side, art, halo);
@@ -250,6 +250,7 @@ export function buildScene(art: Art, floatTargets: boolean) {
 
   return {
     scene,
+    updateWindows: glass.update,
     drink,
     shower,
     targets: [...targets, piano],

@@ -1,8 +1,4 @@
 import * as T from 'three';
-import nightView from '../assets/room/night-city-night.webp';
-import morningView from '../assets/room/night-city-morning.webp';
-import sideNightView from '../assets/room/night-city-side-night.webp';
-import sideMorningView from '../assets/room/night-city-side-morning.webp';
 import player from '../assets/characters/walking.gif';
 import block from '../assets/items/mario-block.gif';
 import { paint, randomSequence, ThemedTexture } from './model';
@@ -14,15 +10,8 @@ async function loadImage(src: string) {
   return img;
 }
 
-async function loadCity(view: string, side: string) {
-  const [front, back] = await Promise.all([loadImage(view), loadImage(side)]);
-  return { front, back };
-}
-
 export async function loadArt() {
-  const [night, morning, prints, arcadeBackground, sprite, question] = await Promise.all([
-    loadCity(nightView, sideNightView),
-    loadCity(morningView, sideMorningView),
+  const [prints, arcadeBackground, sprite, question] = await Promise.all([
     loadImage('/room/triptych.webp'),
     loadImage('/room/level-one.webp'),
     loadImage(player),
@@ -31,7 +20,7 @@ export async function loadArt() {
     document.fonts.load('900 96px "Barlow Condensed"'),
     document.fonts.load('16px "Press Start 2P"'),
   ]);
-  return { night, morning, prints, arcadeBackground, sprite, question };
+  return { prints, arcadeBackground, sprite, question };
 }
 
 export type Art = Awaited<ReturnType<typeof loadArt>>;

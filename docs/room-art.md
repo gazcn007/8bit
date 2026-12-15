@@ -1,10 +1,16 @@
 # Room artwork
 
-The window views and poster artwork are local WebP textures. The 3D geometry, lights, glass, rain, lettering and screen effects live in [src/room](../src/room).
+The windows overlook a live 3D scene. The poster artwork uses local WebP textures. The 3D geometry, lights, glass, rain, lettering and screen effects live in [src/room](../src/room).
 
 The cabinet preview uses [level-one.webp](../public/room/level-one.webp), a scaled copy of the first game background, together with the existing character and question block.
 
 ## Window views
+
+[Kowloon Walled City](../src/room/kowloon/index.js) supplies the street geometry for both windows and the outdoor walk. [surfaces.ts](../src/room/surfaces.ts) places the lounge opening opposite the neon gateway and the bedroom opening across from the congee shop. Each camera projects from the visitor’s eye through the corners of its pane. Moving changes the perspective, even with reduced motion enabled. The [glass shader](../src/room/window.glsl) adds drops and refraction at night.
+
+For browsers without WebGL 2, the fallback uses a [night](../src/assets/room/kowloon-night.webp) or [morning](../src/assets/room/kowloon-morning.webp) capture from the street renderer.
+
+## Archived skyline artwork
 
 The built-in image generation tool created two adjoining panoramas for each time of day. The primary view uses the supplied high-rise night scene as a reference. Each daylight edit uses the matching night view to keep the same rooftops, signs and streets in both scenes.
 
@@ -12,8 +18,6 @@ The built-in image generation tool created two adjoining panoramas for each time
 | --- | --- | --- |
 | Main skyline | [Night City](../src/assets/room/night-city-night.webp) | [Sunrise](../src/assets/room/night-city-morning.webp) |
 | Side streets | [Night](../src/assets/room/night-city-side-night.webp) | [Morning](../src/assets/room/night-city-side-morning.webp) |
-
-Both panes use one material in [surfaces.ts](../src/room/surfaces.ts). The [window shader](../src/room/window.glsl) projects rays from the camera through each pane onto a common cylinder. The main view spans the north and east windows. At oblique angles the side streets continue beyond the edge towers. At night, rain and refraction sit on the glass. The [floor](../src/room/floor.glsl) uses one reflector in both lighting states.
 
 <details>
 <summary>Night skyline</summary>

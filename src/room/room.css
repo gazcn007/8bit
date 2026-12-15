@@ -382,7 +382,7 @@
 .room-unavailable {
   background:
     linear-gradient(#090414aa, #050411d6),
-    url('../assets/room/night-city-night.webp') center/cover;
+    url('../assets/room/kowloon-night.webp') center/cover;
 }
 @media (max-width: 930px) {
   .room-footer .room-location,
@@ -669,7 +669,7 @@
 [data-theme='light'] .room-unavailable {
   background:
     linear-gradient(#ffdab25e, #fff1d99c),
-    url('../assets/room/night-city-morning.webp') center/cover;
+    url('../assets/room/kowloon-morning.webp') center/cover;
 }
 @media (max-width: 960px) {
   [data-theme='light'] .room-section-about {

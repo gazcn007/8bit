@@ -3,52 +3,106 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import glassShader from './window.glsl?raw';
 import floorShader from './floor.glsl?raw';
 import { plane } from './model';
-import type { Art } from './textures';
+import type { createStreets } from './kowloon';
 
-export function windowPanes(scene: T.Scene, art: Art) {
-  function panorama(image: HTMLImageElement) {
-    const texture = new T.Texture(image);
-    texture.colorSpace = T.SRGBColorSpace;
-    texture.anisotropy = 4;
-    texture.needsUpdate = true;
-    return texture;
+type Streets = ReturnType<typeof createStreets>;
+
+export function windowPanes(scene: T.Scene) {
+  const daylight = { value: false };
+  const time = { value: 0 };
+  const frustum = new T.Frustum();
+  const matrix = new T.Matrix4();
+  const eye = new T.Vector3();
+
+  function pane(
+    position: T.Vector3,
+    yaw: number,
+    width: number,
+    height: number,
+    opening: T.Vector3,
+    direction: number
+  ) {
+    // Both windows share one size so the street reflection buffer can be reused.
+    const target = new T.WebGLRenderTarget(896, 576, {
+      generateMipmaps: true,
+      minFilter: T.LinearMipmapLinearFilter,
+    });
+    const glass = new T.ShaderMaterial({
+      uniforms: { daylight, time, street: { value: target.texture } },
+      vertexShader: `
+        varying vec2 glass;
+        void main() {
+          glass = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        }`,
+      fragmentShader: glassShader,
+    });
+    const frame = plane(scene, glass, position.x, position.y, position.z, width, height);
+    frame.rotation.y = yaw;
+    const view = new T.PerspectiveCamera();
+    view.rotation.y = direction;
+    const last = new T.Vector3();
+    let rendered = -1;
+    return {
+      update(camera: T.PerspectiveCamera, streets: Streets) {
+        if (!frustum.intersectsObject(frame)) return;
+        // The window is the near plane. Trace through its four corners from
+        // the visitor's eye, even when they're right up against the glass.
+        frame.worldToLocal(eye.copy(camera.position));
+        if (eye.z <= 0) return;
+        if (rendered >= 0 && last.equals(eye) && Math.abs(time.value - rendered) < 1 / 15) return;
+        last.copy(eye);
+        rendered = time.value;
+        view.position.copy(eye).applyQuaternion(view.quaternion).add(opening);
+        view.near = eye.z;
+        view.far = 125;
+        view.projectionMatrix.makePerspective(
+          -width / 2 - eye.x,
+          width / 2 - eye.x,
+          height / 2 - eye.y,
+          -height / 2 - eye.y,
+          view.near,
+          view.far
+        );
+        view.projectionMatrixInverse.copy(view.projectionMatrix).invert();
+        streets.render(view, time.value, daylight.value, target);
+      },
+      invalidate() {
+        rendered = -1;
+      },
+      dispose() {
+        target.dispose();
+      },
+    };
   }
-  const night = { front: panorama(art.night.front), back: panorama(art.night.back) };
-  const morning = { front: panorama(art.morning.front), back: panorama(art.morning.back) };
-  const uniforms = {
-    scenery: { value: night.front },
-    sideView: { value: night.back },
-    daylight: { value: false },
-    time: { value: 0 },
-  };
-  const glass = new T.ShaderMaterial({
-    uniforms,
-    vertexShader: `
-      varying vec2 glass;
-      varying vec3 worldRay;
-      void main() {
-        glass = uv;
-        vec4 world = modelMatrix * vec4(position, 1.);
-        worldRay = world.xyz - cameraPosition;
-        gl_Position = projectionMatrix * viewMatrix * world;
-      }`,
-    fragmentShader: glassShader,
-  });
-  plane(scene, glass, -1.45, 2.03, -2.84, 4.74, 3.06);
-  plane(scene, glass, 4.43, 1.78, 10.36, 3.54, 2.31).rotation.y = -Math.PI / 2;
+
+  const lounge = pane(new T.Vector3(-1.45, 2.03, -2.84), 0, 4.74, 3.06, new T.Vector3(0.36, 2.26, 14.1), 0);
+  const bedroom = pane(
+    new T.Vector3(4.43, 1.78, 10.36),
+    -Math.PI / 2,
+    3.54,
+    2.31,
+    new T.Vector3(1.68, 2.02, -10.85),
+    Math.PI / 2
+  );
   return {
-    time: uniforms.time,
+    time,
+    update(camera: T.PerspectiveCamera, streets: Streets) {
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(
+        matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      );
+      lounge.update(camera, streets);
+      bedroom.update(camera, streets);
+    },
     setDaylight(day: boolean) {
-      uniforms.daylight.value = day;
-      const city = day ? morning : night;
-      uniforms.scenery.value = city.front;
-      uniforms.sideView.value = city.back;
+      daylight.value = day;
+      lounge.invalidate();
+      bedroom.invalidate();
     },
     dispose() {
-      for (const city of [night, morning]) {
-        city.front.dispose();
-        city.back.dispose();
-      }
+      lounge.dispose();
+      bedroom.dispose();
     },
   };
 }

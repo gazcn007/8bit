@@ -14,6 +14,8 @@ import {
   Bath,
   BedDouble,
   CookingPot,
+  DoorOpen,
+  Home as House,
   GlassWater,
   ShowerHead,
   Monitor,
@@ -66,6 +68,8 @@ const places = [
 ] as const;
 
 const actions = {
+  street: { name: 'Kowloon Walled City', icon: DoorOpen },
+  home: { name: 'Return home', icon: House },
   bed: { name: 'Sleep', icon: BedDouble },
   drink: { name: 'Drink whiskey', icon: GlassWater },
   shower: { name: 'Take a shower', icon: ShowerHead },
@@ -106,6 +110,8 @@ function Home({ active: page, children, daylight, onWake }: RoomProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [hover, setHover] = useState<Action>();
+  const [outside, setOutside] = useState(false);
+  const location = outside ? actions.street.name : 'Apartment 042';
   const [effect, setEffect] = useState<RoomEffect>();
   const [panel, setPanel] = useState<'menu' | 'arcade' | 'bed'>();
   const [sleeping, setSleeping] = useState(false);
@@ -182,6 +188,8 @@ function Home({ active: page, children, daylight, onWake }: RoomProps) {
   }
 
   function open(id: Action) {
+    if (id === 'street') return room.current?.enterStreet();
+    if (id === 'home') return room.current?.returnHome();
     if (id === 'gallery') return setViewingGallery(true);
     if (id === 'bed') return setPanel('bed');
     if (id === 'drink' || id === 'shower') return room.current?.setEffect(id);
@@ -209,7 +217,8 @@ function Home({ active: page, children, daylight, onWake }: RoomProps) {
           setHover,
           setMouseMode,
           () => setPanel('menu'),
-          setEffect
+          setEffect,
+          setOutside
         );
         setStatus('ready');
       } catch (error) {
@@ -315,7 +324,7 @@ function Home({ active: page, children, daylight, onWake }: RoomProps) {
   });
 
   function prompt(id: Action) {
-    if (id === 'bed' || id === 'drink' || id === 'shower') {
+    if (id === 'bed' || id === 'drink' || id === 'shower' || id === 'street' || id === 'home') {
       const { name, icon: Icon } = actions[id];
       return (
         <button
@@ -387,12 +396,12 @@ function Home({ active: page, children, daylight, onWake }: RoomProps) {
           tabIndex={status === 'ready' && !active ? 0 : -1}
           aria-label={
             touch
-              ? 'Night City. Drag to look around, use the joystick to walk and tap to interact.'
-              : 'Night City. WASD to walk. Click the room for mouse look, Escape to release. Arrow keys to look, E to interact, M for menu, R to reset.'
+              ? location + '. Drag to look around, use the joystick to walk and tap to interact.'
+              : location + '. WASD to walk. Click for mouse look, Escape to release. Arrow keys to look, E to interact, M for menu, R to reset.'
           }
         />
         <span className="sr-only" role="status">
-          {daylight ? 'Morning in Night City' : 'Night in Night City'}
+          {daylight ? 'Morning' : 'Night'} in {location}
         </span>
         {track !== 'idle' && (
           <button className="room-track" aria-label={pianoAction} onClick={toggleMusic}>
@@ -454,7 +463,7 @@ function Home({ active: page, children, daylight, onWake }: RoomProps) {
             <footer className="room-footer">
               <span className="room-location">
                 {daylight ? <Sun size={19} /> : <CloudRain size={19} />}
-                Night City
+                {location}
               </span>
               {touch ? (
                 <>
@@ -484,9 +493,9 @@ function Home({ active: page, children, daylight, onWake }: RoomProps) {
                   </span>
                 </div>
               )}
-              <button title="Reset view (R)" onClick={() => room.current?.reset()}>
-                <RotateCcw size={16} />
-                <span>Reset view</span>
+              <button title={outside ? 'Return home (R)' : 'Reset view (R)'} onClick={() => room.current?.reset()}>
+                {outside ? <House size={17} /> : <RotateCcw size={16} />}
+                <span>{outside ? 'Return home' : 'Reset view'}</span>
               </button>
             </footer>
           </>
@@ -561,6 +570,17 @@ function Home({ active: page, children, daylight, onWake }: RoomProps) {
                   >
                     <RotateCcw size={20} />
                     Clear visual effect
+                  </button>
+                )}
+                {status === 'ready' && (
+                  <button
+                    onClick={() => {
+                      open(outside ? 'home' : 'street');
+                      closeDialog();
+                    }}
+                  >
+                    {outside ? <House size={20} /> : <DoorOpen size={20} />}
+                    {outside ? actions.home.name : actions.street.name}
                   </button>
                 )}
                 {links}

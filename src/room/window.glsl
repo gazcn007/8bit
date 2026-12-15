@@ -1,9 +1,7 @@
-uniform sampler2D scenery;
-uniform sampler2D sideView;
+uniform sampler2D street;
 uniform bool daylight;
 uniform float time;
 varying vec2 glass;
-varying vec3 worldRay;
 
 float hash(vec2 v) {
   vec3 p = fract(vec3(v.xyx) * vec3(.1031,.1030,.0973));
@@ -39,53 +37,19 @@ vec3 beads(vec2 uv, float size, float motion) {
   return vec3(q * strength, strength * smoothstep(0., .06, -q.y));
 }
 
-// Raycast onto one cylinder around the apartment. Moving along either
-// window changes the sightline to the same fixed rooftops, even in the mirror.
-vec2 cityUV() {
-  const float radius = 32.;
-  vec3 eye = cameraPosition - vec3(0., 1.51, 4.8);
-  vec3 ray = worldRay / length(worldRay.xz);
-  float b = dot(eye.xz, ray.xz);
-  vec3 hit = eye + ray * (sqrt(b*b + radius*radius - dot(eye.xz, eye.xz)) - b);
-  // Measure east of the diagonal between north (lounge) and east (bedroom).
-  float azimuth = atan(hit.x + hit.z, hit.x - hit.z);
-  float elevation = atan(hit.y, radius);
-  // Give more of the image to the two principal viewing directions.
-  // Compress only the sky and the street far below the sill.
-  float angle = azimuth - .267;
-  float height = .555 + 1.72 * elevation;
-  if (height > .84) height = .84 + .155 * tanh((height-.84) / .155);
-  if (height < .36) height = .36 / (2. - height / .36);
-  return vec2(angle, height);
-}
-
-vec3 skyline(vec2 view, float lod) {
-  float a = view.x;
-  float x = a * (.145 + .102*a*a);
-  // The second panorama continues past the towers at the two ends
-  // of the first one. The blend falls on their dark vertical steelwork.
-  float side = .5 + sign(a) * ((abs(a) - 1.39) * .42 - .49);
-  float feather = mix(.01, .063, smoothstep(.83, .91, view.y));
-  float seam = smoothstep(.499 - feather, .499, abs(x));
-  vec3 front = textureLod(scenery, vec2(.5+x, view.y), lod).rgb;
-  vec3 back = textureLod(sideView, vec2(side, view.y), lod).rgb;
-  return mix(front, back, seam);
-}
-
 void main() {
-  vec2 city = cityUV();
-  if (daylight) {
-    gl_FragColor = vec4(skyline(city, 0.), 1.);
-  } else {
-    vec2 uv = glass * vec2(1.55, 1.);
-    vec3 drops = beads(uv, 36., 0.) + beads(uv, 17., 1.) + beads(uv, 71., .12);
-    vec2 sampleUV = city + drops.xy * .105;
-    vec3 col = skyline(sampleUV, 0.);
-    vec3 spill = skyline(sampleUV, 5.);
-    vec3 glint = vec3(.05, .105, .16) + .7 * sqrt(spill);
-    float streak = rain(uv + city * .12, 84., 4.4) + rain(uv + city * .28, 126., 5.2);
-    col += glint * (.17 * streak + .44 * drops.z);
-    gl_FragColor = vec4(col, 1.);
+  vec2 uv = glass * vec2(1.55, 1.);
+  vec3 drops = vec3(0.);
+  if (!daylight) drops = beads(uv, 36., 0.) + beads(uv, 17., 1.) + beads(uv, 71., .12);
+  vec2 sampleUV = glass + drops.xy * .045;
+  // Kowloon's shaders output display colours. The apartment lens expects linear light.
+  vec3 col = sRGBTransferEOTF(textureLod(street, sampleUV, 0.)).rgb;
+  if (!daylight) {
+    vec3 spill = textureLod(street, sampleUV, 5.).rgb;
+    vec3 glint = vec3(.05, .105, .16) + .7 * spill;
+    float streak = rain(uv, 84., 4.4) + rain(uv, 126., 5.2);
+    col = col * 1.34 + glint * (.14 * streak + .41 * drops.z);
   }
+  gl_FragColor = vec4(col, 1.);
   #include <colorspace_fragment>
 }
